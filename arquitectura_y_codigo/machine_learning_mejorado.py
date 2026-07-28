@@ -48,7 +48,8 @@ warnings.filterwarnings('ignore')
 
 # Configuration
 DB_URL = "postgresql://postgres:admin@localhost:5432/enemdu_dw"
-ARTIFACTS_DIR = r"C:\Users\xavit\.gemini\antigravity-ide\brain\f22eaff5-18ca-4769-adee-90684a6377b3"
+# Output folder for metrics and plots
+ARTIFACTS_DIR = os.path.join(os.path.dirname(__file__), "..", "plots")
 os.makedirs(ARTIFACTS_DIR, exist_ok=True)
 
 # Set plotting style

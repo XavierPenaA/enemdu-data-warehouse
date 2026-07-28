@@ -434,8 +434,8 @@ def main():
     # ========================================================
     print("\n6. Traduciendo dimensiones (cantones y etiquetas de rama/ocupación)...")
     import subprocess
-    # Ejecutar update_dw_labels.py desde scratch
-    labels_script = r"c:\Users\xavit\.gemini\antigravity-ide\scratch\update_dw_labels.py"
+    # Ejecutar update_dw_labels.py desde el mismo directorio
+    labels_script = os.path.join(os.path.dirname(__file__), "update_dw_labels.py")
     res = subprocess.run(["python", labels_script], capture_output=True, text=True)
     print(res.stdout)
     if res.stderr:
