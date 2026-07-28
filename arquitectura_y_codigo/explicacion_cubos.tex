@@ -1,0 +1,104 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[spanish]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[top=2.5cm, bottom=2.5cm, left=3cm, right=3cm]{geometry}
+\usepackage{setspace}
+\setstretch{1.15}
+\usepackage{parskip}
+\usepackage{mathpazo}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\title{\textbf{Guía de Cubos OLAP y Modelado Multidimensional\\ (Caso de Estudio ENEMDU 2024-2026)}}
+\author{\textbf{Preparado para Xavier Peña}}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Introducción: ¿Qué es un Cubo OLAP y por qué se llama "Cubo"?}
+Para comprender un Cubo OLAP, primero debemos distinguir entre dos tipos de sistemas de bases de datos:
+\begin{itemize}
+    \item \textbf{OLTP (Online Transaction Processing):} Son las bases de datos transaccionales ordinarias, diseñadas para operaciones del día a día (insertar, borrar o actualizar filas rápidamente). Están altamente normalizadas para evitar redundancia de información.
+    \item \textbf{OLAP (Online Analytical Processing):} Es el concepto detrás del Data Warehouse. Está optimizado exclusivamente para **analizar, resumir y consultar enormes volúmenes de datos históricos** de forma instantánea.
+\end{itemize}
+
+Se le denomina \textbf{"Cubo"} debido a su capacidad de analizar los datos cruzando múltiples perspectivas físicas:
+\begin{itemize}
+    \item Una tabla plana bidimensional tiene filas y columnas (ej. Provincia y Años).
+    \item Si añadimos una tercera perspectiva (ej. Sexo), la estructura adquiere profundidad y se convierte en un **Cubo tridimensional**.
+    \item En la práctica, un Data Warehouse contiene muchas más de tres dimensiones (Tiempo, Geografía, Demografía, Estado Laboral, Infraestructura). Técnicamente se trata de un \textbf{Hipercubo}, pero se le llama comercialmente simplemente \textbf{Cubo OLAP}.
+\end{itemize}
+
+---
+
+\section{Los Componentes Fundamentales de un Cubo}
+Para explicar un cubo en tu sustentación, debes dominar tres conceptos básicos:
+
+\subsection{Hechos y Medidas (¿Qué medimos?)}
+Son los valores numéricos cuantitativos que queremos calcular. En nuestro modelo ENEMDU:
+\begin{itemize}
+    \item \textbf{Cantidad de Población / Hogares:} Sumatoria de la población expandida.
+    \item \textbf{Ingresos Laborales:} Ingresos mensuales acumulados de la población activa.
+    \item \textbf{Horas Trabajadas:} Carga horaria semanal ponderada.
+\end{itemize}
+
+\begin{quote}
+    \textbf{Nota sobre el Factor de Expansión ($fexp$):}
+    Debido a que la ENEMDU es una encuesta por muestreo, cada fila representa a un grupo de personas en la vida real. Nuestro ETL pre-multiplica los ingresos y las horas por el factor $fexp$ a nivel de fila unitaria. Esto permite que Metabase calcule sumas y promedios nacionales con validez estadística oficial y sin colapsar la granularidad.
+\end{quote}
+
+\subsection{Dimensiones (¿Por dónde filtramos?)}
+Son las variables cualitativas mediante las cuales queremos agrupar o "rebanar" los hechos. En nuestro esquema:
+\begin{itemize}
+    \item \textbf{Tiempo:} Año, Trimestre, Mes.
+    \item \textbf{Geografía:} Provincia, Cantón (Ciudad), Área (Urbano/Rural).
+    \item \textbf{Demografía:} Sexo, Edad, Rango de Edad, Nivel de Instrucción.
+    \item \textbf{Laboral:} Categoría ocupacional, Sector de empleo (Formal/Informal), Condición de actividad.
+    \item \textbf{Infraestructura:} Material del piso, fuente de agua, tenencia de vivienda, tipo de alumbrado.
+\end{itemize}
+
+\subsection{Jerarquías (Ruta de Navegación)}
+Es el camino de desglose ordenado que permite navegar de lo general a lo específico:
+\begin{itemize}
+    \item \textbf{Jerarquía Temporal:} Año $\rightarrow$ Trimestre $\rightarrow$ Mes.
+    \item \textbf{Jerarquía Territorial:} Provincia $\rightarrow$ Cantón $\rightarrow$ Área.
+\end{itemize}
+
+---
+
+\section{Las 5 Operaciones OLAP Esenciales (Slicing \& Dicing)}
+Al interactuar con los dashboards dinámicos de Metabase, estás aplicando operaciones analíticas en tiempo real sobre el cubo. Puedes explicarlas de la siguiente manera:
+
+\begin{enumerate}
+    \item \textbf{Drill-down (Desglosar):} Ir de lo general a lo específico en una jerarquía. Por ejemplo, hacer clic en el año \texttt{2024} para abrir y ver los datos desglosados por provincias.
+    \item \textbf{Drill-up / Roll-up (Consolidar):} Agrupar datos subiendo en la jerarquía. Por ejemplo, colapsar las provincias para ver únicamente el total nacional.
+    \item \textbf{Slice (Rebanar / Filtrar una dimensión):} Tomar un "corte" del cubo seleccionando un único valor de una dimensión. Por ejemplo, filtrar el dashboard para ver únicamente los datos de \texttt{2025}.
+    \item \textbf{Dice (Dados / Filtro multidimensional):} Filtrar por múltiples dimensiones simultáneamente para analizar un sub-cubo. Por ejemplo, consultar únicamente a \textbf{Mujeres} de la provincia de \textbf{Guayas} que laboran en el sector \textbf{Informal}.
+    \item \textbf{Pivot (Rotar):} Intercambiar filas por columnas para cambiar la perspectiva visual (ej. pasar el Área de filas a columnas para contrastar Urbano vs. Rural).
+\end{enumerate}
+
+---
+
+\section{Arquitectura del Cubo en este Proyecto: Esquema de Constelación}
+El diseño lógico de nuestra base de datos analítica no es una tabla plana ni un esquema de estrella simple, sino un \textbf{Esquema de Constelación (Galaxy Schema)}:
+\begin{itemize}
+    \item \textbf{Dos Tablas de Hechos:} \texttt{fact\_estadisticas\_laborales} y \texttt{fact\_condiciones\_vivienda}.
+    \item \textbf{Dimensiones Conformadas:} Ambas tablas de hechos comparten las dimensiones de \textbf{Geografía} y \textbf{Tiempo}, lo que habilita la ejecución de consultas \textbf{Drill-Across} (cruzar datos de empleo y vivienda en una sola consulta analítica coherente).
+    \item \textbf{Filtrado en ETL:} Filtramos estrictamente por el Jefe de Hogar (\texttt{p04 = 1}) antes de relacionar las tablas de personas y viviendas en la capa Plata, previniendo la multiplicación cartesiana de los registros habitacionales.
+\end{itemize}
+
+---
+
+\section{Implementación en Metabase: Arquitectura Question-as-a-Source}
+Debido a que Metabase restringe el uso de tablas dinámicas sobre consultas SQL nativas directas, implementamos una solución en dos capas:
+\begin{enumerate}
+    \item \textbf{Capa Base (SQL Nativo):} Una consulta SQL agregada que recupera las métricas y dimensiones de la base de datos PostgreSQL, guardada como una pregunta base.
+    \item \textbf{Capa GUI (Query Builder):} Una pregunta creada en el editor visual de Metabase que utiliza la pregunta base anterior como su origen de datos (como si fuera una tabla virtual). Esto permite que el motor de visualización analice las columnas y habilite completamente la opción de **Tabla Dinámica** interactiva.
+\end{enumerate}
+
+El layout final organiza el dashboard ubicando la **tabla dinámica (OLAP)** a la izquierda y su **gráfico correspondiente** a la derecha de forma paralela (ancho 12 y alto 9), brindando una experiencia analítica visual y numérica de primer nivel.
+
+\end{document}

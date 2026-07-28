@@ -1,0 +1,232 @@
+{
+  "area": {
+    "1.0": " Urbana",
+    "2.0": " Rural"
+  },
+  "p02": {
+    "1.0": " Hombre",
+    "2.0": " Mujer"
+  },
+  "p06": {
+    "1.0": " Casado(a)",
+    "2.0": " Separado(a)",
+    "3.0": " Divorciado(a)",
+    "4.0": " Viudo(a)",
+    "5.0": " UniÃ³n libre",
+    "6.0": " Soltero(a)"
+  },
+  "p10a": {
+    "1.0": " Ninguno",
+    "2.0": " Centro de alfabetizaciÃ³n",
+    "3.0": " JardÃ­n de infantes",
+    "4.0": " Primaria",
+    "5.0": " EducaciÃ³n BÃ¡sica",
+    "6.0": " Secundaria",
+    "7.0": " EducaciÃ³n  Media",
+    "8.0": " Superior no universitario",
+    "9.0": " Superior Universitario",
+    "10.0": " Post-grado"
+  },
+  "p15": {
+    "1.0": " IndÃ­gena",
+    "2.0": " Afroecuatoriano",
+    "3.0": " Negro",
+    "4.0": " Mulato",
+    "5.0": " Montuvio",
+    "6.0": " Mestizo",
+    "7.0": " Blanco",
+    "8.0": " Otra"
+  },
+  "p42": {
+    "1.0": " Empleado de gobierno",
+    "2.0": " Empleado privado",
+    "3.0": " Empleado tercerizado",
+    "4.0": " Jornalero o peÃ³n",
+    "5.0": " Patrono",
+    "6.0": " Cuenta Propia",
+    "7.0": " Trabajador del hogar no remunerado",
+    "8.0": " Trabajador no del hogar no remunerado",
+    "9.0": " Ayudante no remunerado de asalariado/jornalero",
+    "10.0": " Empleado(a) DomÃ©stico(a)"
+  },
+  "secemp": {
+    "1.0": "Sector Formal",
+    "2.0": "Sector Informal",
+    "3.0": "Empleo DomÃ©stico",
+    "4.0": "No Clasificados por Sector"
+  },
+  "grupo1": {
+    "1.0": "Personal direct./admin. pÃºblica y empresas",
+    "2.0": "Profesionales cientÃ­ficos e intelectuales",
+    "3.0": "TÃ©cnicos y profesionales de nivel medio",
+    "4.0": "Empleados de oficina",
+    "5.0": "Trabajad. de los servicios y comerciantes",
+    "6.0": "Trabajad. calificados agropecuarios y pesqueros",
+    "7.0": "Oficiales operarios y artesanos",
+    "8.0": "Operadores de instalac. mÃ¡quinas y montad.",
+    "9.0": "Trabajadores no calificados, ocupaciones elementales",
+    "10.0": "Fuerzas Armadas",
+    "99.0": "No especificado"
+  },
+  "rama1": {
+    "1.0": "A. Agricultura, ganaderÃ­a caza y silvicultura y pesca",
+    "2.0": "B. ExplotaciÃ³n de minas y canteras",
+    "3.0": "C. Industrias manufactureras",
+    "4.0": "D. Suministros de electricidad, gas, aire acondicionado",
+    "5.0": "E. DistribuciÃ³n de agua, alcantarillado",
+    "6.0": "F. ConstrucciÃ³n",
+    "7.0": "G. Comercio, reparaciÃ³n vehÃ­culos",
+    "8.0": "H. Transporte y almacenamiento",
+    "9.0": "I. Actividades de alojamiento y servicios de comida",
+    "10.0": "J. InformaciÃ³n y comunicaciÃ³n",
+    "11.0": "K. Actividades financieras y de seguros",
+    "12.0": "L. Actividades inmobiliarias",
+    "13.0": "M. Actividades profesionales, cientÃ­ficas y tÃ©cnicas",
+    "14.0": "N. Actividades y servicios administrativos y de apoyo",
+    "15.0": "O .AdministraciÃ³n pÃºblica, defensa y seguridad social",
+    "16.0": "P. EnseÃ±anza",
+    "17.0": "Q. Actividades, servicios sociales y de salud",
+    "18.0": "R. Artes, entretenimiento y recreaciÃ³n",
+    "19.0": "S. Otras actividades de servicios",
+    "20.0": "T  Actividades en hogares privados con servicio domÃ©stico",
+    "21.0": "U  Actividades de organizaciones extraterritoriales",
+    "22.0": "No especificado"
+  },
+  "vi01": {
+    "1.0": " Carretera, calle pavimentada",
+    "2.0": " Empedrado",
+    "3.0": " Lastrado, calle de tierra",
+    "4.0": " Sendero",
+    "5.0": " RÃ­o, mar",
+    "6.0": " Otro"
+  },
+  "vi02": {
+    "1.0": " Casa o villa",
+    "2.0": " Departamento",
+    "3.0": " Cuartos en casa de inquilinato",
+    "4.0": " Mediagua",
+    "5.0": " Rancho, covacha",
+    "6.0": " Choza",
+    "7.0": " Otra"
+  },
+  "vi03a": {
+    "1.0": " HormigÃ³n (losa, cemento)",
+    "2.0": " Fibrocemento,asbesto (eternit, eurolit)",
+    "3.0": " Zinc, Aluminio",
+    "4.0": " Teja",
+    "5.0": " Palma, paja u hoja",
+    "6.0": " Otro Material"
+  },
+  "vi03b": {
+    "1.0": " Bueno",
+    "2.0": " Regular",
+    "3.0": " Malo"
+  },
+  "vi04a": {
+    "1.0": " Duela, parquet, tablÃ³n tratado o piso flotante",
+    "2.0": " CerÃ¡mica, baldosa, vinil o porcelanato",
+    "3.0": " MÃ¡rmol o marmetÃ³n",
+    "4.0": " Ladrillo o cemento",
+    "5.0": " Tabla / tablÃ³n no tratado",
+    "6.0": " CaÃ±a",
+    "7.0": " Tierra",
+    "8.0": " Otro Material"
+  },
+  "vi04b": {
+    "1.0": " Bueno",
+    "2.0": " Regular",
+    "3.0": " Malo"
+  },
+  "vi05a": {
+    "1.0": " HormigÃ³n/Ladrillo o Bloque",
+    "2.0": " Asbesto/Cemento (Fibrolit)",
+    "3.0": " Adobe o Tapia",
+    "4.0": " Madera",
+    "5.0": " CaÃ±a revestida o bahareque",
+    "6.0": " CaÃ±a no revestida o estera",
+    "7.0": " Otra Material"
+  },
+  "vi05b": {
+    "1.0": " Bueno",
+    "2.0": " Regular",
+    "3.0": " Malo"
+  },
+  "vi06": {
+    "99.0": " No informa"
+  },
+  "vi07": {
+    "99.0": " No informa"
+  },
+  "vi07b": {
+    "1.0": " Si",
+    "2.0": " No"
+  },
+  "vi08": {
+    "1.0": " Gas",
+    "2.0": " LeÃ±a, carbÃ³n",
+    "3.0": " Electricidad",
+    "4.0": " Otro"
+  },
+  "vi09": {
+    "1.0": " Excusado y alcantarillado",
+    "2.0": " Excusado y pozo sÃ©ptico",
+    "3.0": " Excusado y pozo ciego",
+    "4.0": " Letrina",
+    "5.0": " No tiene"
+  },
+  "vi09a": {
+    "1.0": " Descarga directa al mar, rÃ­o, lago o quebrada",
+    "2.0": " Van al monte, campo, bota la basura en paquete",
+    "3.0": " Usan una instalaciÃ³n sanitaria cercana y/o prestada"
+  },
+  "vi10": {
+    "1.0": " Red pÃºblica",
+    "2.0": " Pila o llave pÃºblica",
+    "3.0": " Otra fuente por tuberÃ­a",
+    "4.0": " Carro repartidor, triciclo",
+    "5.0": " Pozo",
+    "6.0": " RÃ­o, vertiente, acequia",
+    "7.0": " Otro"
+  },
+  "vi101": {
+    "1.0": " Si",
+    "2.0": " No"
+  },
+  "vi102": {
+    "1.0": " Si",
+    "2.0": " No"
+  },
+  "vi10a": {
+    "1.0": " Por tuberÃ­a dentro de la vivienda",
+    "2.0": " Por tuberÃ­a fuera de la vivienda pero en el lote",
+    "3.0": " Por tuberÃ­a fuera de la vivienda, lote o terreno",
+    "4.0": " No recibe agua por tuberÃ­a sino por otros medios"
+  },
+  "vi11": {
+    "1.0": " Exclusivo del hogar",
+    "2.0": " Compartido con otros hogares",
+    "3.0": " No tiene"
+  },
+  "vi12": {
+    "1.0": " Empresa elÃ©ctrica pÃºblica",
+    "2.0": " Planta elÃ©ctrica privada",
+    "3.0": " Vela, candil, mechero, gas",
+    "4.0": " Ninguno"
+  },
+  "vi13": {
+    "1.0": " Contratan el servicio",
+    "2.0": " Servicio municipal",
+    "3.0": " Botan a la calle, quebrada, rÃ­o",
+    "4.0": " La queman, entierran",
+    "5.0": " Otra"
+  },
+  "vi14": {
+    "1.0": " En arriendo",
+    "2.0": " Anticresis y/o arriendo",
+    "3.0": " Propia y la estÃ¡ pagando",
+    "4.0": " Propia y totalmente pagada",
+    "5.0": " Cedida",
+    "6.0": " Recibida por servicios",
+    "7.0": " Otra"
+  }
+}

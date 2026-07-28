@@ -1,0 +1,5 @@
+,Accuracy,Precision,Recall,F1-Score,ROC-AUC (Test),Best Params,Tiempo
+Logistic Regression,0.8494,0.6737,0.8627,0.7566,0.9034,{'classifier__C': 50},12.4s
+LightGBM,0.8762,0.7087,0.9232,0.8018,0.9589,"{'classifier__num_leaves': 63, 'classifier__n_estimators': 100, 'classifier__min_child_samples': 50, 'classifier__learning_rate': 0.1}",205.1s
+XGBoost,0.8769,0.7108,0.921,0.8023,0.9589,"{'classifier__subsample': 0.85, 'classifier__n_estimators': 200, 'classifier__max_depth': 8, 'classifier__learning_rate': 0.05}",18.0s
+CatBoost,0.8765,0.7096,0.9222,0.802,0.9589,"{'classifier__learning_rate': 0.1, 'classifier__iterations': 300, 'classifier__depth': 8}",51.8s

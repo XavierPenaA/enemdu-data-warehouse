@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Schema name="ENEMDU_OLAP">
+
+  <!-- ========================================== -->
+  <!-- DIMENSIONES COMPARTIDAS                    -->
+  <!-- ========================================== -->
+
+  <!-- Dimensión Geografía -->
+  <Dimension name="Geografia">
+    <Hierarchy hasAll="true" allMemberName="Todas las Provincias" primaryKey="id_geografia">
+      <Table name="dim_geografia" schema="public"/>
+      <Level name="Provincia" column="provincia" uniqueMembers="true" type="String"/>
+      <Level name="Ciudad" column="ciudad" uniqueMembers="false" type="String"/>
+      <Level name="Area" column="area" uniqueMembers="false" type="String"/>
+      <Level name="Estrato" column="estrato" uniqueMembers="false" type="String"/>
+    </Hierarchy>
+  </Dimension>
+
+  <!-- Dimensión Tiempo -->
+  <Dimension name="Tiempo">
+    <Hierarchy hasAll="true" allMemberName="Todos los Periodos" primaryKey="id_tiempo">
+      <Table name="dim_tiempo" schema="public"/>
+      <Level name="Anio" column="anio" uniqueMembers="true" type="Integer"/>
+      <Level name="Semestre" column="semestre" uniqueMembers="false" type="String"/>
+      <Level name="Trimestre" column="trimestre" uniqueMembers="false" type="String"/>
+      <Level name="Mes" column="mes" uniqueMembers="false" type="String"/>
+      <Level name="Periodo" column="periodo" uniqueMembers="false" type="String"/>
+    </Hierarchy>
+  </Dimension>
+
+  <!-- ========================================== -->
+  <!-- CUBO 1: ESTADÍSTICAS LABORALES             -->
+  <!-- ========================================== -->
+  <Cube name="EstadisticasLaborales">
+    <Table name="fact_estadisticas_laborales" schema="public"/>
+
+    <!-- Dimensiones compartidas usadas en este cubo -->
+    <DimensionUsage name="Geografia" source="Geografia" foreignKey="id_geografia"/>
+    <DimensionUsage name="Tiempo" source="Tiempo" foreignKey="id_tiempo"/>
+
+    <!-- Dimensión Demografía del Trabajador -->
+    <Dimension name="Demografia Trabajador" foreignKey="id_demografia_trabajador">
+      <Hierarchy hasAll="true" allMemberName="Todos los Trabajadores" primaryKey="id_demografia_trabajador">
+        <Table name="dim_demografia_trabajador" schema="public"/>
+        <Level name="Genero" column="sexo" uniqueMembers="true" type="String"/>
+        <Level name="Rango Edad" column="rango_edad" uniqueMembers="false" type="String"/>
+        <Level name="Nivel Instruccion" column="nivel_instruccion" uniqueMembers="false" type="String"/>
+        <Level name="Estado Civil" column="estado_civil" uniqueMembers="false" type="String"/>
+        <Level name="Etnia" column="autoidentificacion_etnica" uniqueMembers="false" type="String"/>
+        <Level name="Edad Exacta" column="edad" uniqueMembers="false" type="Integer"/>
+      </Hierarchy>
+    </Dimension>
+
+    <!-- Dimensión Laboral -->
+    <Dimension name="Estructura Laboral" foreignKey="id_laboral">
+      <Hierarchy hasAll="true" allMemberName="Toda la Estructura" primaryKey="id_laboral">
+        <Table name="dim_laboral" schema="public"/>
+        <Level name="Condicion Actividad" column="condicion_actividad" uniqueMembers="true" type="String"/>
+        <Level name="Situacion Empleo" column="situacion_empleo" uniqueMembers="false" type="String"/>
+        <Level name="Situacion Desempleo" column="situacion_desempleo" uniqueMembers="false" type="String"/>
+        <Level name="Rama Actividad" column="rama_actividad" uniqueMembers="false" type="String"/>
+        <Level name="Grupo Ocupacional" column="grupo_ocupacional" uniqueMembers="false" type="String"/>
+        <Level name="Sector Empleo" column="sector_empleo" uniqueMembers="false" type="String"/>
+        <Level name="Categoria Ocupacional" column="categoria_ocupacional" uniqueMembers="false" type="String"/>
+      </Hierarchy>
+    </Dimension>
+
+    <!-- Medidas Físicas -->
+    <Measure name="Poblacion Expandida" column="cantidad_poblacion" aggregator="sum" formatString="#,###"/>
+    <Measure name="Ingreso Total Expandido" column="ingreso_total_expandido" aggregator="sum" formatString="$#,##0.00"/>
+    <Measure name="Horas Totales Expandidas" column="horas_totales_expandidas" aggregator="sum" formatString="#,##0.00"/>
+    <Measure name="Tiempo Busqueda Total Expandido" column="tiempo_busqueda_total_expandido" aggregator="sum" formatString="#,##0"/>
+
+    <!-- Medidas Calculadas (Promedios Ponderados en MDX) -->
+    <CalculatedMember name="Ingreso Promedio Ponderado" dimension="Measures" formatString="$#,##0.00">
+      <Formula>
+        IIF([Measures].[Poblacion Expandida] = 0, NULL, [Measures].[Ingreso Total Expandido] / [Measures].[Poblacion Expandida])
+      </Formula>
+    </CalculatedMember>
+
+    <CalculatedMember name="Horas Promedio Ponderadas" dimension="Measures" formatString="#,##0.00">
+      <Formula>
+        IIF([Measures].[Poblacion Expandida] = 0, NULL, [Measures].[Horas Totales Expandidas] / [Measures].[Poblacion Expandida])
+      </Formula>
+    </CalculatedMember>
+
+    <CalculatedMember name="Tiempo Busqueda Promedio" dimension="Measures" formatString="#,##0.0">
+      <Formula>
+        IIF([Measures].[Poblacion Expandida] = 0, NULL, [Measures].[Tiempo Busqueda Total Expandido] / [Measures].[Poblacion Expandida])
+      </Formula>
+    </CalculatedMember>
+
+  </Cube>
+
+  <!-- ========================================== -->
+  <!-- CUBO 2: CONDICIONES DE VIVIENDA            -->
+  <!-- ========================================== -->
+  <Cube name="CondicionesVivienda">
+    <Table name="fact_condiciones_vivienda" schema="public"/>
+
+    <!-- Dimensiones compartidas usadas en este cubo -->
+    <DimensionUsage name="Geografia" source="Geografia" foreignKey="id_geografia"/>
+    <DimensionUsage name="Tiempo" source="Tiempo" foreignKey="id_tiempo"/>
+
+    <!-- Dimensión Demografía del Jefe de Hogar -->
+    <Dimension name="Demografia Jefe Hogar" foreignKey="id_demografia_jefe">
+      <Hierarchy hasAll="true" allMemberName="Todos los Jefes de Hogar" primaryKey="id_demografia_jefe">
+        <Table name="dim_demografia_jefe" schema="public"/>
+        <Level name="Genero Jefe" column="sexo_jefe" uniqueMembers="true" type="String"/>
+        <Level name="Rango Edad Jefe" column="rango_edad_jefe" uniqueMembers="false" type="String"/>
+        <Level name="Nivel Instruccion Jefe" column="nivel_instruccion_jefe" uniqueMembers="false" type="String"/>
+        <Level name="Estado Civil Jefe" column="estado_civil_jefe" uniqueMembers="false" type="String"/>
+        <Level name="Etnia Jefe" column="autoidentificacion_etnica_jefe" uniqueMembers="false" type="String"/>
+        <Level name="Edad Exacta Jefe" column="edad_jefe" uniqueMembers="false" type="Integer"/>
+      </Hierarchy>
+    </Dimension>
+
+    <!-- Dimensión Infraestructura -->
+    <Dimension name="Infraestructura" foreignKey="id_infraestructura">
+      <Hierarchy hasAll="true" allMemberName="Toda la Infraestructura" primaryKey="id_infraestructura">
+        <Table name="dim_infraestructura" schema="public"/>
+        <Level name="Tipo Vivienda" column="tipo_vivienda" uniqueMembers="true" type="String"/>
+        <Level name="Tenencia Vivienda" column="tenencia_vivienda" uniqueMembers="false" type="String"/>
+        <Level name="Acceso Agua" column="fuente_agua" uniqueMembers="false" type="String"/>
+        <Level name="Tipo Alumbrado" column="tipo_alumbrado" uniqueMembers="false" type="String"/>
+        <Level name="Servicio Higienico" column="servicio_higienico" uniqueMembers="false" type="String"/>
+        <Level name="Sistema Basura" column="sistema_basura" uniqueMembers="false" type="String"/>
+        <Level name="Material Techo" column="material_techo" uniqueMembers="false" type="String"/>
+        <Level name="Material Piso" column="material_piso" uniqueMembers="false" type="String"/>
+        <Level name="Via Acceso" column="via_acceso" uniqueMembers="false" type="String"/>
+      </Hierarchy>
+    </Dimension>
+
+    <!-- Medidas Físicas -->
+    <Measure name="Hogares Expandidos" column="cantidad_hogares" aggregator="sum" formatString="#,###"/>
+    <Measure name="Habitantes Totales" column="habitantes_totales_expandidos" aggregator="sum" formatString="#,###"/>
+    <Measure name="Cuartos Totales" column="cuartos_totales_expandidos" aggregator="sum" formatString="#,###"/>
+    <Measure name="Dormitorios Totales" column="dormitorios_totales_expandidos" aggregator="sum" formatString="#,###"/>
+
+    <!-- Medidas Calculadas (Promedios en MDX) -->
+    <CalculatedMember name="Promedio Cuartos por Hogar" dimension="Measures" formatString="#,##0.0">
+      <Formula>
+        IIF([Measures].[Hogares Expandidos] = 0, NULL, [Measures].[Cuartos Totales] / [Measures].[Hogares Expandidos])
+      </Formula>
+    </CalculatedMember>
+
+    <CalculatedMember name="Promedio Dormitorios por Hogar" dimension="Measures" formatString="#,##0.0">
+      <Formula>
+        IIF([Measures].[Hogares Expandidos] = 0, NULL, [Measures].[Dormitorios Totales] / [Measures].[Hogares Expandidos])
+      </Formula>
+    </CalculatedMember>
+
+    <CalculatedMember name="Promedio Personas por Cuarto" dimension="Measures" formatString="#,##0.0">
+      <Formula>
+        IIF([Measures].[Cuartos Totales] = 0, NULL, [Measures].[Habitantes Totales] / [Measures].[Cuartos Totales])
+      </Formula>
+    </CalculatedMember>
+
+    <CalculatedMember name="Promedio Personas por Dormitorio" dimension="Measures" formatString="#,##0.0">
+      <Formula>
+        IIF([Measures].[Dormitorios Totales] = 0, NULL, [Measures].[Habitantes Totales] / [Measures].[Dormitorios Totales])
+      </Formula>
+    </CalculatedMember>
+
+  </Cube>
+
+  <!-- ======================================================= -->
+  <!-- CUBO VIRTUAL: DRILL-ACROSS (LABORAL + VIVIENDA)         -->
+  <!-- ======================================================= -->
+  <VirtualCube name="DrillAcrossLaboralVivienda">
+    <VirtualCubeDimension cubeName="EstadisticasLaborales" name="Geografia"/>
+    <VirtualCubeDimension cubeName="EstadisticasLaborales" name="Tiempo"/>
+    <VirtualCubeDimension cubeName="EstadisticasLaborales" name="Demografia Trabajador"/>
+    <VirtualCubeDimension cubeName="CondicionesVivienda" name="Demografia Jefe Hogar"/>
+    <VirtualCubeDimension cubeName="CondicionesVivienda" name="Infraestructura"/>
+
+    <!-- Medidas del Cubo Laboral -->
+    <VirtualCubeMeasure cubeName="EstadisticasLaborales" name="[Measures].[Poblacion Expandida]"/>
+    <VirtualCubeMeasure cubeName="EstadisticasLaborales" name="[Measures].[Ingreso Total Expandido]"/>
+    <VirtualCubeMeasure cubeName="EstadisticasLaborales" name="[Measures].[Ingreso Promedio Ponderado]"/>
+
+    <!-- Medidas del Cubo Vivienda -->
+    <VirtualCubeMeasure cubeName="CondicionesVivienda" name="[Measures].[Hogares Expandidos]"/>
+    <VirtualCubeMeasure cubeName="CondicionesVivienda" name="[Measures].[Habitantes Totales]"/>
+    <VirtualCubeMeasure cubeName="CondicionesVivienda" name="[Measures].[Dormitorios Totales]"/>
+    <VirtualCubeMeasure cubeName="CondicionesVivienda" name="[Measures].[Promedio Personas por Dormitorio]"/>
+  </VirtualCube>
+
+</Schema>

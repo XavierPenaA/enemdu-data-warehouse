@@ -1,0 +1,1017 @@
+\documentclass[conference,onecolumn]{IEEEtran}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\usepackage{balance}
+\usepackage{float}
+\usepackage{booktabs}
+
+% --- Estilo y Legibilidad Premium ---
+\usepackage[top=2.5cm, bottom=2.5cm, left=3.1cm, right=3.1cm]{geometry} % Margenes optimos para lectura
+\usepackage{setspace}
+\setstretch{1.15} % Interlineado con mejor respiracion
+\usepackage{parskip} % Espaciado entre parrafos limpio (sin sangria)
+\usepackage{enumitem}
+\setlist{noitemsep, topsep=4pt} % Listas compactas y ordenadas
+\usepackage{mathpazo} % Tipografia Palatino, elegante y legible
+\usepackage{microtype} % Ajuste microtipografico para mejor justificacion
+\renewcommand{\arraystretch}{1.25} % Espaciado en tablas para evitar amontonamiento
+% -------------------------------------
+
+\begin{document}
+
+\title{Implementaci\'{o}n de la Metodolog\'{i}a Hefesto para el Dise\~{n}o del Data Warehouse de la ENEMDU: Caso de Estudio Completo (Fases I a IV)}
+
+\author{\IEEEauthorblockN{Bryam Astudillo \& Xavier Pe\~{n}a}
+\IEEEauthorblockA{Facultad de Ingenier\'{i}a\\
+Universidad de Cuenca\\
+Cuenca, Ecuador}
+}
+
+\maketitle
+
+\begin{abstract}
+El presente art\'{i}culo detalla la aplicaci\'{o}n de las cuatro fases de la metodolog\'{i}a Hefesto para el dise\~{n}o e integraci\'{o}n de un Data Warehouse anal\'{i}tico enfocado en el mercado laboral y las condiciones de vivienda en el Ecuador. Utilizando los microdatos hist\'{o}ricos de la Encuesta Nacional de Empleo, Desempleo y Subempleo (ENEMDU) del INEC correspondientes a los a\~{n}os 2024, 2025 y 2026, se estructuran dos datasets anal\'{i}ticos integrados. El trabajo describe la Fase I (An\'{a}lisis de Requerimientos) y la Fase II (An\'{a}lisis de los Sistemas OLTP), estableciendo granularidades, f\'{o}rmulas de agregaci\'{o}n y factores de expansi\'{o}n muestrales. Posteriormente, se presenta la Fase III (Modelo L\'{o}gico) especificando un esquema de Constelaci\'{o}n relacional de base de datos, y la Fase IV (Integraci\'{o}n de Datos) detallando un flujo de carga en tres capas (Medallion Architecture) mediante MinIO, Pentaho Data Integration (PDI), PostgreSQL y visualizaci\'{o}n en Metabase. El sistema resultante almacena m\'{a}s de 662.000 registros laborales y 236.000 registros de vivienda en el Data Warehouse, respondiendo las 13 preguntas de negocio planteadas.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Metodolog\'{i}a Hefesto, Data Warehouse, ENEMDU, Esquema de Constelaci\'{o}n, ETL, Pentaho, Metabase, MinIO, Medallion Architecture.
+\end{IEEEkeywords}
+
+\section{Introducci\'{o}n}
+Entender la realidad sociodemogr\'{a}fica, laboral y habitacional de un pa\'{i}s es clave para dise\~{n}ar pol\'{i}ticas p\'{u}blicas y tomar decisiones que tengan un impacto real. En Ecuador, la Encuesta Nacional de Empleo, Desempleo y Subempleo (ENEMDU) \cite{inemdu}, publicada peri\'{o}dicamente por el Instituto Nacional de Estad\'{i}stica y Censos (INEC), es la fuente principal de esta informaci\'{o}n. Sin embargo, su estructura de origen est\'{a} pensada para fines transaccionales (OLTP), lo que hace que sea muy pesado y complejo realizar consultas hist\'{o}ricas o an\'{a}lisis cruzados de gran volumen. Por esta raz\'{o}n, resulta fundamental dise\~{n}ar y poblar un Data Warehouse (DW) que reestructure esta informaci\'{o}n con un enfoque anal\'{i}tico (OLAP) \cite{kimball}.
+
+Para llevar a cabo este proyecto de manera ordenada, decidimos aplicar la metodolog\'{i}a Hefesto \cite{hefesto}. Elegimos este marco porque propone un camino muy l\'{o}gico y pr\'{a}ctico, empezando por entender a fondo los requerimientos del usuario y las preguntas de negocio antes de tocar una sola l\'{i}nea de c\'{o}digo o base de datos. En las siguientes secciones detallamos c\'{o}mo aplicamos cada una de las fases de la metodolog\'{i}a: desde el an\'{a}lisis de requerimientos (Fase I) y el estudio del sistema de origen (Fase II), hasta el dise\~{n}o del modelo l\'{o}gico multidimensional (Fase III) y la implementaci\'{o}n f\'{i}sica del flujo de datos en tres capas (Fase IV).
+
+\section{Fase I: Aplicaci\'{o}n del An\'{a}lisis de Requerimientos}
+El primer paso del proyecto consiste en delimitar qu\'{e} es exactamente lo que queremos analizar y qu\'{e} preguntas queremos responder, asegur\'{a}ndonos de que el dise\~{n}o del Data Warehouse est\'{e} alineado con las necesidades reales del estudio sociodemogr\'{a}fico y laboral.
+
+\subsection{Paso 1: Identificaci\'{o}n de Preguntas de Negocio}
+Definimos trece preguntas de negocio clave, divididas en tres grandes temas: Estad\'{i}sticas Laborales, Condiciones de Vivienda y An\'{a}lisis Drill-Across. Cada tema se convirti\'{o} en un \'{a}rea de estudio para la cual dise\~{n}amos un modelo conceptual inicial o un enfoque de integraci\'{o}n dimensional, que sirve como gu\'{i}a para entender qu\'{e} datos necesitamos de entrada (ver Fig. \ref{fig:modelo_conceptual_laboral} y Fig. \ref{fig:modelo_conceptual_vivienda}).
+
+\textbf{Modelo 1: Estad\'{i}sticas Laborales}
+\begin{enumerate}
+    \item \textquestiondown Cu\'{a}l es la evoluci\'{o}n hist\'{o}rica del n\'{u}mero total de personas desempleadas y de la PEA seg\'{u}n su \'{a}rea de residencia (urbana/rural), provincia, g\'{e}nero y rango de edad?
+    \item \textquestiondown Cu\'{a}l es el ingreso laboral promedio de la poblaci\'{o}n ocupada, categorizado por su nivel de instrucci\'{o}n, rama de actividad econ\'{o}mica y g\'{e}nero a lo largo del tiempo?
+    \item \textquestiondown C\'{o}mo var\'{i}a el promedio de horas trabajadas semanales seg\'{u}n la categor\'{i}a ocupacional y la provincia en los diferentes trimestres?
+    \item \textquestiondown Cu\'{a}l es la proporci\'{o}n de subempleo y empleo adecuado seg\'{u}n el estado civil de los individuos en \'{a}reas rurales frente a las urbanas?
+    \item \textquestiondown Qu\'{e} impacto tiene el nivel de instrucci\'{o}n en el tiempo promedio de b\'{u}squeda de empleo para la poblaci\'{o}n desocupada hist\'{o}ricamente?
+    \item \textquestiondown C\'{o}mo se distribuyen los trabajadores en el sector informal a nivel nacional seg\'{u}n su rango de edad y nivel de ingresos promedio?
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\linewidth]{Modelo conceptual estadisticas laborales.png}
+    \caption{Modelo Conceptual de Estadísticas Laborales}
+    \label{fig:modelo_conceptual_laboral}
+\end{figure}
+
+\textbf{Modelo 2: Condiciones de Vivienda}
+\begin{enumerate}
+    \setcounter{enumi}{6}
+    \item \textquestiondown C\'{o}mo se distribuyen hist\'{o}ricamente los hogares ecuatorianos seg\'{u}n el acceso a servicios b\'{a}sicos (agua, luz, alcantarillado) en las distintas provincias y \'{a}reas geogr\'{a}ficas?
+    \item \textquestiondown Cu\'{a}l es el n\'{u}mero total de hogares con viviendas en mal estado (techo, piso, paredes), evaluado según la demograf\'{i}a del jefe de hogar (edad, g\'{e}nero, instrucci\'{o}n)?
+    \item \textquestiondown Cu\'{a}l es el nivel de hacinamiento (personas por cuarto) en los hogares rurales comparado con los urbanos, y c\'{o}mo ha evolucionado en el tiempo?
+    \item \textquestiondown Qu\'{e} relaci\'{o}n existe entre la tenencia de la vivienda (propia, arrendada, prestada) y las caracter\'{i}sticas demogr\'{a}ficas del jefe de hogar a nivel provincial?
+    \item \textquestiondown C\'{o}mo impacta el acceso a servicios de energ\'{i}a (tipo de alumbrado) en el hogar seg\'{u}n el \'{a}rea de residencia y la demograf\'{i}a familiar?
+    \item \textquestiondown Cu\'{a}l es la proporci\'{o}n de hogares que sufren de hacinamiento cr\'{i}tico y a la vez carecen de acceso a red p\'{u}blica de agua?
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\linewidth]{Modelo conceptual Condiciones de vida.png}
+    \caption{Modelo Conceptual de Condiciones de Vivienda}
+    \label{fig:modelo_conceptual_vivienda}
+\end{figure}
+
+\textbf{Modelo 3: An\'{a}lisis Drill-Across (Cruce de Tablas de Hechos)}
+\begin{enumerate}
+    \setcounter{enumi}{12}
+    \item \textquestiondown C\'{o}mo se relaciona el nivel de ingresos y desempleo con las condiciones habitacionales (hacinamiento y acceso a agua de red p\'{u}blica) a nivel provincial a lo largo del tiempo?
+\end{enumerate}
+
+
+\subsection{Paso 2: Identificaci\'{o}n de Indicadores y Perspectivas}
+Una vez definidas las preguntas, las desglosamos para identificar las m\'{e}tricas que vamos a calcular (indicadores) y los atributos bajo los cuales queremos agrupar o filtrar la informaci\'{o}n (perspectivas o dimensiones). Este cruce de requerimientos se detalla en las tablas I y II.
+
+\begin{table}[htbp]
+\caption{Mapeo de Requerimientos - Modelo Laboral}
+\centering
+\begin{tabular}{cll}
+\toprule
+\textbf{N\textordmasculine} & \textbf{Indicador(es)} & \textbf{Perspectivas} \\
+\midrule
+P1 & Cantidad de Poblaci\'{o}n & Tiempo, Geograf\'{i}a, Demograf\'{i}a, Laboral \\
+P2 & Ingreso Laboral Promedio & Tiempo, Demograf\'{i}a, Laboral \\
+P3 & Horas Trabajadas Promedio & Tiempo, Geograf\'{i}a, Laboral \\
+P4 & Cantidad de Poblaci\'{o}n & Geograf\'{i}a, Demograf\'{i}a, Laboral \\
+P5 & Tiempo de B\'{u}squeda & Tiempo, Demograf\'{i}a, Laboral \\
+P6 & Cant. Pob., Ingreso Prom. & Geograf\'{i}a, Demograf\'{i}a, Laboral \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Mapeo de Requerimientos - Modelo de Vivienda}
+\centering
+\begin{tabular}{cll}
+\toprule
+\textbf{N\textordmasculine} & \textbf{Indicador(es)} & \textbf{Perspectivas} \\
+\midrule
+P7 & Cantidad de Hogares & Tiempo, Geograf\'{i}a, Infraestructura \\
+P8 & Cantidad de Hogares & Demograf\'{i}a (Jefe Hogar), Infraestruc. \\
+P9 & Nivel de Hacinamiento & Tiempo, Geograf\'{i}a \\
+P10 & Cantidad de Hogares & Geograf\'{i}a, Demograf\'{i}a, Infraestructura \\
+P11 & Cantidad de Hogares & Geograf\'{i}a, Demograf\'{i}a, Infraestructura \\
+P12 & Nivel Hac., Cant. Hogares & Infraestructura \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Paso 3: Modelo Conceptual Global}
+Para evitar tener silos de informaci\'{o}n aislados, unificamos las dos \'{a}reas de estudio en un modelo conceptual global. Dise\~{n}amos tres dimensiones conformadas principales (Geograf\'{i}a, Tiempo y Demograf\'{i}a) que comparten ambos modelos. Esto es de vital importancia porque nos permite realizar an\'{a}lisis cruzados (\textit{Drill-Across}) entre el mercado de trabajo y las condiciones habitacionales de las familias en una sola plataforma integrada (Fig. \ref{fig:modelo_conceptual_global}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{modelo_conceptual_global_unificado.png}
+    \caption{Modelo Conceptual Global Unificado (Integración de Data Marts)}
+    \label{fig:modelo_conceptual_global}
+\end{figure}
+\section{Fase II: An\'{a}lisis de los Sistemas OLTP}
+Una vez que sabemos qu\'{e} queremos medir, debemos verificar si los datos transaccionales (los archivos de la ENEMDU tal como los entrega el INEC) contienen la informaci\'{o}n necesaria y estructurar la l\'{o}gica de mapeo y granularidad.
+
+\subsection{Paso 1: Conformar Indicadores}
+Dado que la ENEMDU es una encuesta basada en un dise\~{n}o muestral complejo, no podemos calcular totales absolutos ni promedios simples mediante conteos ordinarios. Para que el an\'{a}lisis sea estad\'{i}sticamente v\'{a}lido a nivel nacional, es necesario multiplicar cada valor por su respectivo factor de expansi\'{o}n ($fexp$). 
+
+En lugar de calcular promedios fijos que limitar\'{i}an la flexibilidad del an\'{a}lisis posterior, decidimos calcular y almacenar los valores expandidos a nivel de fila en la etapa de carga. Esto permite que la herramienta de visualizaci\'{o}n (Metabase/Power BI) calcule din\'{a}micamente promedios ponderados y totales correctos al cambiar los filtros de tiempo o geograf\'{i}a:
+
+\begin{itemize}
+    \item \textbf{Cantidad Ponderada de Poblaci\'{o}n / Hogares:} El factor de expansi\'{o}n ($fexp$) se almacena para ser sumado.
+    \item \textbf{Ingreso Total Expandido:} $ingrl \times fexp$ (donde $ingrl$ es la variable consolidada de ingresos).
+    \item \textbf{Horas Totales Expandidas:} $p24 \times fexp$ (donde $p24$ es la suma de horas ocupadas activas).
+    \item \textbf{Tiempo de Búsqueda Total Expandido:} $p33 \times fexp$ (semanas de desocupaci\'{o}n).
+    \item \textbf{Habitantes Totales Expandidos:} $\text{Número de personas del hogar} \times fexp$.
+    \item \textbf{Cuartos / Dormitorios Totales Expandidos:} $vi06 \times fexp$ o $vi07 \times fexp$.
+\end{itemize}
+
+\subsection{Paso 2: Establecer Correspondencias}
+Para ver c\'{o}mo se relacionan nuestras ideas te\'{o}ricas con la base de datos real, en este paso mapeamos los conceptos definidos con las tablas f\'{i}sicas de origen de la encuesta: \texttt{enemdu\_persona\_2026\_04} y \texttt{enemdu\_vivienda\_hogar\_2026\_04}. 
+
+Al estudiar la estructura de estas tablas transaccionales, organizamos el mapeo de la siguiente manera:
+
+\subsubsection{Fuerza Laboral (Origen: \texttt{enemdu\_persona\_2026\_04})}
+Esta tabla contiene los datos individuales de los encuestados. Mapeamos sus columnas hacia nuestras perspectivas de an\'{a}lisis de esta forma:
+\begin{itemize}
+    \item \textbf{Perspectiva Geograf\'{i}a:} Usamos los campos \textit{area} (que nos indica si es zona urbana o rural), \textit{ciudad} (c\'{o}digo de cant\'{o}n) y \textit{estrato}.
+    \item \textbf{Perspectiva Tiempo:} El campo \textit{periodo} sirve como enlace temporal para comparar la informaci\'{o}n a\~{n}o a a\~{n}o.
+    \item \textbf{Perspectiva Demograf\'{i}a:} Mapeamos \textit{p02} para el sexo, \textit{p03} para la edad, \textit{p10a} para el nivel de instrucci\'{o}n alcanzado, \textit{p06} para el estado civil y \textit{p15} para la autoidentificaci\'{o}n \'{e}tnica.
+    \item \textbf{Perspectiva Laboral:} Para entender la situaci\'{o}n de trabajo de la persona, tomamos \textit{condact} (condici\'{o}n de actividad), \textit{empleo}, \textit{desempleo}, \textit{rama1} (actividad econ\'{o}mica principal), \textit{grupo1} (grupo de ocupaci\'{o}n), \textit{secemp} (sector formal o informal) y \textit{p42} (categor\'{i}a del empleo).
+    \item \textbf{Indicadores M\'{e}tricos:} Extraemos las variables num\'{e}nicas \textit{fexp} (factor de expansi\'{o}n), \textit{ingrl} (ingresos de la persona), \textit{p24} (horas de trabajo semanales) y \textit{p33} (semanas dedicadas a buscar empleo).
+\end{itemize}
+
+\subsubsection{Entorno Habitacional (Origen: \texttt{enemdu\_vivienda\_hogar\_2026\_04})}
+Esta fuente contiene las caracter\'{i}sticas estructurales de los hogares y viviendas. Las asociamos con nuestras dimensiones as\'{i}:
+\begin{itemize}
+    \item \textbf{Perspectiva Geograf\'{i}a:} Compartimos los mismos campos de ubicaci\'{o}n territorial: \textit{area}, \textit{ciudad} y \textit{estrato}.
+    \item \textbf{Perspectiva Tiempo:} El campo de control temporal \textit{periodo} mantiene la consistencia hist\'{o}rica.
+    \item \textbf{Perspectiva Demograf\'{i}a (Jefe de Hogar):} Las condiciones de una vivienda corresponden a todo el hogar, por lo que no tiene sentido cruzarlas directamente con cada habitante de forma individual, ya que duplicar\'{i}amos artificialmente el conteo de hogares. Para resolver esto y poder cruzar las caracter\'{i}sticas de la vivienda con datos demogr\'{a}ficos, definimos una regla clave en el proceso ETL: relacionar la tabla de viviendas con la de personas a trav\'{e}s de sus identificadores (\textit{id\_vivienda} e \textit{id\_hogar}), filtrando estrictamente por \textit{p04 = 1} (Jefe de Hogar). Esto asegura una relaci\'{o}n $1:1$ limpia donde la vivienda ``hereda'' la demograf\'{i}a de su jefe de hogar, permitiendo an\'{a}lisis cruzados sin inflar el n\'{u}mero de hogares reales ni causar productos cartesianos en las consultas.
+    \item \textbf{Perspectiva Infraestructura:} Mapeamos las variables estructurales: \textit{vi02} (tipo de vivienda), \textit{vi03a}/\textit{b} (material y estado del techo), \textit{vi04a}/\textit{b} (material y estado del piso), \textit{vi05a}/\textit{b} (material y estado de paredes), \textit{vi06} (n\'{u}mero de cuartos), \textit{vi07} (n\'{u}mero de dormitorios), \textit{vi09} (servicio higi\'{e}nico), \textit{vi10} (fuente de agua), \textit{vi12} (tipo de alumbrado), \textit{vi13} (sistema de basura) y \textit{vi14} (tenencia de la vivienda).
+\end{itemize}
+
+\subsection{Paso 3: Nivel de Granularidad Anal\'{i}tica}
+Para que el an\'{a}lisis sea verdaderamente \'{u}til, definimos la granularidad o nivel de detalle de los datos. Esto nos permitir\'{a} agrupar, filtrar y navegar hacia abajo (\textit{drill-down}) en la informaci\'{o}n. Definimos las siguientes jerarqu\'{i}as y atributos para nuestras dimensiones:
+\begin{itemize}
+    \item \textbf{Dimensi\'{o}n Geograf\'{i}a:} Provincia $\rightarrow$ Ciudad $\rightarrow$ \'{A}rea (Urbana/Rural) $\rightarrow$ Estrato.
+    \item \textbf{Dimensi\'{o}n Tiempo:} A\~{n}o $\rightarrow$ Semestre $\rightarrow$ Trimestre $\rightarrow$ Mes $\rightarrow$ Per\'{i}odo.
+    \item \textbf{Dimensi\'{o}n Demograf\'{i}a:} G\'{e}nero, Edad, Rango de Edad (agrupado de 5 en 5 a\~{n}os), Nivel de Instrucci\'{o}n, Autoidentificaci\'{o}n \'{E}tnica y Estado Civil.
+    \item \textbf{Dimensi\'{o}n Laboral:} Condici\'{o}n de Actividad, Situaci\'{o}n de Empleo, Situaci\'{o}n de Desempleo, Rama de Actividad (CIIU), Grupo Ocupacional, Sector de Empleo (Formal/Informal) y Categor\'{i}a Ocupacional.
+    \item \textbf{Dimensi\'{o}n Infraestructura:} Tipo de Vivienda, Materiales de Construcci\'{o}n (Techo, Piso, Paredes) y su Estado de Conservaci\'{o}n, Acceso a Agua Potable, Eliminaci\'{o}n de Basura, Tipo de Alumbrado y Forma de Tenencia de la Vivienda.
+\end{itemize}
+
+\subsection{Paso 4: Modelo Conceptual Ampliado}
+El modelo conceptual ampliado representa la estructura detallada de las variables que vamos a integrar de la ENEMDU. Para garantizar que todas las preguntas de negocio iniciales se puedan responder de forma directa, desglosamos cada perspectiva con sus variables y m\'{e}tricas asociadas.
+
+En las figuras \ref{fig:mac_laburo} y \ref{fig:mac_vivienda} se muestran los modelos conceptuales ampliados para los procesos laboral y habitacional, respectivamente. Estos diagramas detallan c\'{o}mo se organizan las variables transaccionales bajo un enfoque anal\'{i}tico, facilitando la comprensi\'{o}n del flujo de datos antes de pasar a la base de datos f\'{i}sica.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{mac laburo.png}
+    \caption{Modelo conceptual ampliado laboral}
+    \label{fig:mac_laburo}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{mac viv.png}
+    \caption{Modelo conceptual ampliado vivienda}
+    \label{fig:mac_vivienda}
+\end{figure}
+
+Como s\'{i}ntesis de la Fase II, el mapeo de correspondencias f\'{i}sicas y conceptuales que conecta las variables transaccionales de origen con las dimensiones y tablas de hechos multidimensionales se presenta de forma visual en la Fig.~\ref{fig:mapeo_oltp_multidimensional}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.55\linewidth]{mapeo.png}
+    \caption{Mapeo de correspondencias entre variables del sistema OLTP y el modelo multidimensional.}
+    \label{fig:mapeo_oltp_multidimensional}
+\end{figure}
+
+\section{Fase III: Dise\~{n}o del Modelo L\'{o}gico}
+En esta fase pasamos del plano puramente conceptual al dise\~{n}o l\'{o}gico de nuestra base de datos relacional multidimensional. Para organizar la informaci\'{o}n de la ENEMDU y responder a las 12 preguntas de negocio de manera limpia y \'{a}gil, elegimos un \textbf{Esquema de Constelaci\'{o}n} (o \textit{Galaxy Schema}). 
+
+Este enfoque de dise\~{n}o nos permite conectar los dos procesos de estudio compartiendo dimensiones conformadas principales (en nuestro caso, \textbf{Geograf\'{i}a} y \textbf{Tiempo}). Adem\'{a}s, para evitar enredos con los filtros cruzados y mantener una estructura clara que herramientas como Metabase o Power BI entiendan sin problemas, decidimos separar la demograf\'{i}a en dos dimensiones f\'{i}sicas independientes: una para los datos demogr\'{a}ficos del trabajador y otra para el jefe de hogar. Esto no solo hace el modelo m\'{a}s coherente, sino que optimiza el rendimiento de las consultas y evita que los reportes muestren datos duplicados o err\'{o}neos.
+
+A continuaci\'{o}n detallamos las tablas de dimensiones y hechos dise\~{n}adas para nuestra base de datos final:
+
+\subsection{Tablas de Dimensiones}
+
+\begin{itemize}
+    \item \textbf{Dimensión Geografía (\texttt{DIM\_GEOGRAFIA}):} Guarda la ubicación geográfica y territorial de las viviendas encuestadas.
+    \begin{itemize}
+        \item \texttt{id\_geografia} (INT, PK): Clave subrogada autoincremental.
+        \item \texttt{area} (VARCHAR): Área territorial (Urbana/Rural).
+        \item \texttt{ciudad} (VARCHAR): Nombre del cantón o ciudad.
+        \item \texttt{estrato} (VARCHAR): Clasificación socioeconómica de estrato.
+        \item \texttt{provincia} (VARCHAR): Nombre de la provincia.
+    \end{itemize}
+    
+    \item \textbf{Dimensión Tiempo (\texttt{DIM\_TIEMPO}):} Permite realizar análisis temporales comparativos año tras año.
+    \begin{itemize}
+        \item \texttt{id\_tiempo} (INT, PK): Clave subrogada autoincremental.
+        \item \texttt{periodo} (VARCHAR): Código del período (ej. "2026-04").
+        \item \texttt{anio} (INT): Año del período.
+        \item \texttt{semestre} (VARCHAR): Semestre de la encuesta.
+        \item \texttt{trimestre} (VARCHAR): Trimestre de la encuesta.
+        \item \texttt{mes} (VARCHAR): Mes aproximado de levantamiento.
+    \end{itemize}
+    
+    \item \textbf{Dimensión Demografía del Trabajador (\texttt{DIM\_DEMOGRAFIA\_TRABAJADOR}):} Almacena los atributos sociodemográficos de los individuos evaluados en el proceso laboral.
+    \begin{itemize}
+        \item \texttt{id\_demografia\_trabajador} (INT, PK): Clave subrogada autoincremental.
+        \item \texttt{sexo} (VARCHAR): Sexo de la persona (Hombre/Mujer).
+        \item \texttt{edad} (INT): Edad registrada.
+        \item \texttt{rango\_edad} (VARCHAR): Grupos de edad cada cinco años.
+        \item \texttt{nivel\_instruccion} (VARCHAR): Último nivel de educación aprobado.
+        \item \texttt{estado\_civil} (VARCHAR): Estado civil reportado.
+        \item \texttt{autoidentificacion\_etnica} (VARCHAR): Identidad étnica declarada.
+    \end{itemize}
+    
+    \item \textbf{Dimensión Demografía del Jefe de Hogar (\texttt{DIM\_DEMOGRAFIA\_JEFE}):} Contiene las características del representante del hogar, utilizada para cruzar la demografía familiar con el estado de la vivienda.
+    \begin{itemize}
+        \item \texttt{id\_demografia\_jefe} (INT, PK): Clave subrogada autoincremental.
+        \item \texttt{sexo\_jefe} (VARCHAR): Sexo del jefe de hogar.
+        \item \texttt{edad\_jefe} (INT): Edad del jefe de hogar.
+        \item \texttt{rango\_edad\_jefe} (VARCHAR): Rango de edad del jefe de hogar.
+        \item \texttt{nivel\_instruccion\_jefe} (VARCHAR): Nivel educativo del jefe de hogar.
+        \item \texttt{estado\_civil\_jefe} (VARCHAR): Estado civil del jefe de hogar.
+        \item \texttt{autoidentificacion\_etnica\_jefe} (VARCHAR): Etnia declarada por el jefe.
+    \end{itemize}
+    
+    \item \textbf{Dimensión Laboral (\texttt{DIM\_LABORAL}):} Contiene los atributos del mercado de trabajo de los encuestados.
+    \begin{itemize}
+        \item \texttt{id\_laboral} (INT, PK): Clave subrogada autoincremental.
+        \item \texttt{condicion\_actividad} (VARCHAR): Condición laboral (adecuado, inactivo, subempleo, etc.).
+        \item \texttt{situacion\_empleo} (VARCHAR): Situación general de empleo.
+        \item \texttt{situacion\_desempleo} (VARCHAR): Clasificación del desempleo (abierto o de transición).
+        \item \texttt{rama\_actividad} (VARCHAR): Rama industrial según el CIIU.
+        \item \texttt{grupo\_ocupacional} (VARCHAR): Categoría del cargo u ocupación.
+        \item \texttt{sector\_empleo} (VARCHAR): Sectorización de la ocupación (formal o informal).
+        \item \texttt{categoria\_ocupacional} (VARCHAR): Tipo de relación laboral (empleado público, privado, cuenta propia, etc.).
+    \end{itemize}
+    
+    \item \textbf{Dimensión Infraestructura (\texttt{DIM\_INFRAESTRUCTURA}):} Detalla las condiciones materiales e instalaciones de servicios en las viviendas encuestadas.
+    \begin{itemize}
+        \item \texttt{id\_infraestructura} (INT, PK): Clave subrogada autoincremental.
+        \item \texttt{tipo\_vivienda} (VARCHAR): Estructura del inmueble (casa, departamento, cuarto, etc.).
+        \item \texttt{via\_acceso} (VARCHAR): Tipo de vía de acceso (calle, camino, sendero).
+        \item \texttt{material\_techo} (VARCHAR): Material predominante en el techo.
+        \item \texttt{material\_piso} (VARCHAR): Material predominante en el piso.
+        \item \texttt{num\_cuartos} (INT): Cantidad total de habitaciones.
+        \item \texttt{num\_dormitorios} (INT): Cantidad de dormitorios exclusivos.
+        \item \texttt{espacio\_cocina} (VARCHAR): Presencia de cocina (exclusiva, compartida o no tiene).
+        \item \texttt{material\_cocinar} (VARCHAR): Combustible utilizado (gas, leña, electricidad).
+        \item \texttt{servicio\_higienico} (VARCHAR): Tipo de evacuación de aguas servidas (inodoro a alcantarillado, pozo séptico, etc.).
+        \item \texttt{fuente\_agua} (VARCHAR): Origen del agua de consumo.
+        \item \texttt{medidor\_agua} (VARCHAR): Indica si cuenta con medidor de agua propio.
+        \item \texttt{servicio\_ducha} (VARCHAR): Si cuenta con ducha exclusiva (dentro o fuera).
+        \item \texttt{sistema\_basura} (VARCHAR): Forma de recolección o eliminación de basura.
+        \item \texttt{tenencia\_vivienda} (VARCHAR): Régimen de propiedad (propia pagada, arrendada, prestada).
+        \item \texttt{tipo\_alumbrado} (VARCHAR): Acceso a energía (red pública, panel solar, generador, etc.).
+    \end{itemize}
+\end{itemize}
+
+\subsection{Tablas de Hechos}
+Las tablas de hechos almacenan las relaciones con las dimensiones correspondientes (a través de claves foráneas) y contienen las métricas calculadas que nos interesan analizar en volumen agregado:
+
+\begin{itemize}
+    \item \textbf{Tabla de Hechos de Estadísticas Laborales (\texttt{FACT\_ESTADISTICAS\_LABORALES}):}
+    Guarda los datos del mercado de trabajo a nivel de persona.
+    \begin{itemize}
+        \item \textit{Clave Primaria:} \texttt{id\_fact} (SERIAL PRIMARY KEY).
+        \item \textit{Claves Foráneas:} \texttt{id\_geografia}, \texttt{id\_tiempo}, \texttt{id\_demografia\_trabajador}, \texttt{id\_laboral}.
+        \item \textit{Métricas:}
+        \begin{itemize}
+            \item \texttt{cantidad\_poblacion} (NUM): Suma ponderada de la población mediante el factor de expansión ($\sum fexp$).
+            \item \texttt{ingreso\_total\_expandido} (NUM): Ingreso laboral total ponderado ($ingrl \times fexp$).
+            \item \texttt{horas\_totales\_expandidas} (NUM): Horas semanales totales ponderadas ($p24 \times fexp$).
+            \item \texttt{tiempo\_busqueda\_total\_expandido} (NUM): Semanas totales de búsqueda de empleo ponderadas ($p33 \times fexp$).
+        \end{itemize}
+    \end{itemize}
+    
+    \item \textbf{Tabla de Hechos de Condiciones de Vivienda (\texttt{FACT\_CONDICIONES\_VIVIENDA}):}
+    Registra las características de habitabilidad de los hogares evaluados.
+    \begin{itemize}
+        \item \textit{Clave Primaria:} \texttt{id\_fact} (SERIAL PRIMARY KEY).
+        \item \textit{Claves Foráneas:} \texttt{id\_geografia}, \texttt{id\_tiempo}, \texttt{id\_demografia\_jefe}, \texttt{id\_infraestructura}.
+        \item \textit{Métricas:}
+        \begin{itemize}
+            \item \texttt{cantidad\_hogares} (NUM): Conteo ponderado de hogares mediante el factor de expansión de vivienda.
+            \item \texttt{habitantes\_totales\_expandidos} (NUM): Suma ponderada de la cantidad de habitantes del hogar ($\text{miembros} \times fexp$).
+            \item \texttt{cuartos\_totales\_expandidos} (NUM): Suma ponderada de la cantidad de habitaciones del hogar ($vi06 \times fexp$).
+            \item \texttt{dormitorios\_totales\_expandidos} (NUM): Suma ponderada de los dormitorios exclusivos ($vi07 \times fexp$).
+        \end{itemize}
+    \end{itemize}
+\end{itemize}
+
+El diseño completo del esquema entidad-relación de constelación se detalla de forma visual en la Figura \ref{fig:diagrama_er_constelacion}. Allí se pueden apreciar claramente las claves subrogadas, las relaciones lógicas y la independencia física de las dimensiones demográficas.
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{diagrama_er_constelacion.png}
+    \caption{Diagrama Entidad-Relación: Esquema de Constelación (Galaxy Schema) de la ENEMDU}
+    \label{fig:diagrama_er_constelacion}
+\end{figure*}
+
+\section{Fase IV: Integraci\'{o}n de Datos}
+En esta fase llevamos a cabo la implementaci\'{o}n f\'{i}sica del Data Warehouse, es decir, el proceso de Extracci\'{o}n, Transformaci\'{o}n y Carga (ETL) y la estructuraci\'{o}n del almacenamiento de los datos. Para entender mejor c\'{o}mo fluyen los datos y qu\'{e} operaciones se realizan en cada paso, primero describimos el dise\~{n}o y modelado de integraci\'{o}n de forma te\'{o}rica e independiente de la tecnolog\'{i}a, y luego detallamos la implementaci\'{o}n real sobre nuestra infraestructura.
+
+\subsection{Dise\~{n}o Conceptual y Modelado de la Integraci\'{o}n (Independiente de la Tecnolog\'{i}a)}
+Antes de seleccionar las herramientas de software, modelamos el flujo l\'{o}gico de los datos utilizando un patr\'{o}n de arquitectura en tres niveles incrementales (conocido conceptualmente como arquitectura de capas Medallion o de almacenamiento por etapas):
+\begin{enumerate}
+    \item \textbf{Capa de Captura Cruda (Bronce):} Su prop\'{o}sito es recibir y almacenar los microdatos de la encuesta tal como son entregados por el INEC. En este nivel no se realiza ninguna limpieza ni modificaci\'{o}n. Se mantiene el formato y esquema original de cada a\~{n}o, lo que permite asegurar la trazabilidad y la posibilidad de reprocesar los datos desde cero si es necesario.
+    \item \textbf{Capa de Homogeneizaci\'{o}n y Limpieza (Plata):} Aqu\'{i} es donde se realiza la mayor parte del procesamiento de calidad. Los datos de a\~{n}os distintos y con esquemas ligeramente diferentes se unifican bajo una misma estructura. Las operaciones clave en este nivel incluyen: la limpieza de espacios en blanco y caracteres de control (BOM), la conversi\'{o}n y formateo de tipos de datos (como pasar textos num\'{e}ricos a enteros o decimales con punto), la traducci\'{o}n de c\'{o}digos crudos a etiquetas descriptivas legibles, y la validaci\'{o}n l\'{o}gica de registros. Adem\'{a}s, en este nivel se realiza la separaci\'{o}n metodol\'{o}gica de los flujos de personas y de viviendas para evitar productos cartesianos y asegurar que las m\'{e}tricas de hogar no se multipliquen artificialmente.
+    \item \textbf{Capa Oro (Gold):} Es el nivel donde reside el Data Warehouse final en un esquema multidimensional. La informaci\'{o}n se organiza de forma \'{o}ptima para la lectura y agregaci\'{o}n anal\'{i}tica, estructurada en tablas de hechos y dimensiones con claves subrogadas. El dise\~{n}o conceptual en esta capa define la inserci\'{o}n secuencial de datos: primero se cargan las dimensiones para generar las claves primarias autoincrementales, y luego se cargan las tablas de hechos mediante cruces relacionales (\textit{joins}) con las dimensiones, permitiendo consolidar las m\'{e}tricas expandidas por el factor de ponderaci\'{o}n muestral.
+\end{enumerate}
+
+Para garantizar la consistencia en el cruce de datos, dise\~{n}amos reglas l\'{o}gicas de correspondencia:
+\begin{itemize}
+    \item \textbf{Relaci\'{o}n $1:N$ en Fuerza Laboral:} Cada registro en la tabla de hechos laboral representa un perfil sociodemogr\'{a}fico, temporal y geogr\'{a}fico \'{u}nico asociado al mercado de trabajo de los individuos.
+    \item \textbf{Relaci\'{o}n $1:1$ en Viviendas:} Cada registro de vivienda debe vincularse un\'{i}vocamente con el perfil demogr\'{a}fico de su Jefe de Hogar. Esto evita duplicaciones al sumar el factor de expansi\'{o}n de hogares y asegura que el c\'{a}lculo del tama\~{n}o del hogar o el hacinamiento sea estad\'{i}sticamente coherente.
+\end{itemize}
+
+\subsection{Capa Bronce: Data Lake de Microdatos}
+Para la implementaci\'{o}n de la primera capa, montamos un servidor de almacenamiento de objetos local con \textbf{MinIO}. Este servicio act\'{u}a como nuestro Data Lake, donde organizamos las encuestas anuales de la ENEMDU en buckets dedicados denominados \texttt{enemdu-bronze} y \texttt{enemdu-silver}. Con el fin de simular un escenario real de integraci\'{o}n de datos de múltiples orígenes y formatos heterogéneos, guardamos los microdatos de cada per\'{i}odo en un formato de archivo diferente:
+\begin{itemize}
+    \item \textbf{A\~{n}o 2024 (Formato JSON):} Microdatos almacenados en una colecci\'{o}n de documentos JSON estructurados, que contienen 341.394 registros de personas y 105.775 registros de hogares.
+    \item \textbf{A\~{n}o 2025 (Formato CSV):} Archivos planos de texto delimitados por punto y coma, con 334.786 registros de personas y 121.452 de viviendas.
+    \item \textbf{A\~{n}o 2026 (Formato Excel):} Archivos en formato binario de hoja de c\'{a}lculo \texttt{.xlsx}, que contienen 82.894 registros de personas y 65.148 de viviendas.
+\end{itemize}
+
+\subsection{Capa Plata (Silver): Limpieza, Normalizaci\'{o}n y Consolidaci\'{o}n de Flujos}
+La transformaci\'{o}n de la capa Plata se implement\'{o} mediante la herramienta visual \textbf{Pentaho Data Integration (PDI) v9.4} (usando la transformaci\'{o}n maestra \texttt{etl\_silver\_maestro.ktr}) y scripts de automatizaci\'{o}n. Su objetivo es consolidar las fuentes de los a\~{n}os 2024, 2025 y 2026 en dos archivos CSV unificados y limpios en el almacenamiento de objetos: \texttt{enemdu\_silver\_personas.csv} y \texttt{enemdu\_silver\_consolidado.csv}.
+
+Es importante mencionar que la capa Plata guarda los datos procesados en la base de datos con el prop\'{o}sito de construir y poblar la capa Gold (el Data Warehouse final); sin embargo, al final del flujo, estos datos tambi\'{e}n se exportan a formato CSV y se colocan de manera definitiva en MinIO, dentro del bucket \texttt{enemdu-silver}, sirviendo como fuente oficial e inalterable de archivos para las cargas posteriores.
+
+El proceso se ejecut\'{o} a trav\'{e}s de los siguientes pasos detallados de limpieza y procesamiento (ver dise\~{n}o en la Fig.~\ref{fig:etl_silver}):
+
+\begin{enumerate}
+    \item \textbf{Normalizaci\'{o}n de Metadatos de Entrada:}
+    Dado que los campos de los archivos JSON, CSV y Excel ten\'{i}an tipos y nombres inconsistentes, utilizamos pasos de selecci\'{o}n de valores (\texttt{Select Values}) espec\'{i}ficos para cada origen (por ejemplo, \texttt{SV Excel Personas 2024}, \texttt{SV CSV Personas 2025} y \texttt{SV DB Personas 2026}). Estos pasos sirvieron para forzar el casting de tipos de datos, homogeneizar los nombres de columnas a min\'{u}sculas y ordenar las columnas en el mismo orden f\'{i}sico antes de unirlas.
+    
+    \item \textbf{Tratamiento de Variabilidad de Esquemas (Try-Catch en JavaScript):}
+    Uno de los desaf\'{i}os m\'{a}s complejos fue la variaci\'{o}n en el esquema de la encuesta a lo largo de los a\~{n}os, ya que algunas variables habitacionales y de personas opcionales no se incluyeron en ciertos per\'{i}odos o ten\'{i}an nombres diferentes. Para evitar que la transformaci\'{o}n fallara debido a referencias nulas, programamos el paso de c\'{o}digo \texttt{Traduccion Diccionarios} utilizando bloques de control \texttt{try-catch} en JavaScript. Para cada variable de entrada, el motor de ejecuci\'{o}n de Pentaho intenta acceder al valor original; si la variable no existe en el flujo de un a\~{n}o o origen espec\'{i}fico, la excepci\'{o}n es capturada de forma controlada y se le asigna un valor por defecto (como \texttt{0} o \texttt{'Desconocido'}). Esto permiti\'{o} procesar los tres a\~{n}os de manera unificada sin interrupciones del pipeline.
+    
+    \item \textbf{Limpieza de Caracteres and Espacios en Blanco:}
+    Se eliminaron los caracteres de control invisibles del inicio de los archivos (BOM - \textit{Byte Order Mark}) que suelen corromper las lecturas autom\'{a}ticas. Adem\'{a}s, se aplicaron funciones de corte de espacios (\textit{trim}) a todas las columnas de texto para remover espacios adicionales al inicio o final de los datos.
+    
+    \item \textbf{Conversi\'{o}n y Formateo Decimal:}
+    Las variables m\'{e}tricas como ingresos laborales (\textit{ingrl}), horas trabajadas semanalmente (\textit{p24}) y semanas de b\'{u}squeda de empleo (\textit{p33}), as\'{i} como las variables habitacionales de conteo de cuartos (\textit{vi06}) y dormitorios (\textit{vi07}), ven\'{i}an representadas en ocasiones como texto con separadores decimales de coma (ej. "350,50" o "20,5"). Mediante expresiones regulares en JavaScript, reemplazamos todas las comas por puntos y eliminamos caracteres no num\'{e}ricos, permitiendo realizar un casting exitoso a tipo flotante (\texttt{Float}) y num\'{e}rico de base de datos.
+    
+    \item \textbf{Estandarizaci\'{o}n de Fechas y Per\'{i}odos:}
+    Los per\'{i}odos transaccionales se estandarizaron al formato de cadena de texto \texttt{YYYY-MM} (6 caracteres significativos, ej. "2026-04" para abril de 2026). El pipeline valida que el campo per\'{i}odo contenga exactamente este formato antes de ser procesado, descartando registros inv\'{a}lidos o vac\'{i}os para garantizar la integridad temporal de la base de datos.
+    
+    \item \textbf{Traducci\'{o}n Sistem\'{a}tica mediante Diccionarios:}
+    Las variables codificadas por el INEC con n\'{u}meros se tradujeron a etiquetas legibles en espa\~{n}ol, facilitando el an\'{a}lisis visual posterior en Metabase:
+    \begin{itemize}
+        \item \textit{Sexo (p02):} \texttt{1} $\rightarrow$ 'Hombre', \texttt{2} $\rightarrow$ 'Mujer'.
+        \item \textit{Estado Civil (p06):} \texttt{1} $\rightarrow$ 'Unido', \texttt{2} $\rightarrow$ 'Casado', \texttt{3} $\rightarrow$ 'Divorciado', \texttt{4} $\rightarrow$ 'Viudo', \texttt{5} $\rightarrow$ 'Separado', \texttt{6} $\rightarrow$ 'Soltero'.
+        \item \textit{Nivel de Instrucci\'{o}n (p10a):} \texttt{1} $\rightarrow$ 'Ninguno', \texttt{2} $\rightarrow$ 'Alfabetizacion', \texttt{3} $\rightarrow$ 'Primaria', ..., \texttt{9} $\rightarrow$ 'Superior universitaria', \texttt{10} $\rightarrow$ 'Postgrado'.
+        \item \textit{Autoidentificaci\'{o}n \'{E}tnica (p15):} \texttt{1} $\rightarrow$ 'Indigena', \texttt{2} $\rightarrow$ 'Afroecuatoriano', \texttt{6} $\rightarrow$ 'Mestizo', \texttt{7} $\rightarrow$ 'Blanco', otros $\rightarrow$ 'Otro'.
+        \item \textit{Condici\'{o}n de Actividad (condact):} Mapeo de PEA/PEI (ej., \texttt{1} $\rightarrow$ 'Empleo Adecuado', \texttt{2} $\rightarrow$ 'Subempleo por horas', \texttt{7} $\rightarrow$ 'Desempleo abierto').
+        \item \textit{Provincia (prov):} Extracci\'{o}n de los primeros dos d\'{i}gitos de la ciudad/cant\'{o}n para mapear c\'{o}digos de provincia a nombres geogr\'{a}ficos reales (ej., \texttt{"01"} $\rightarrow$ 'Azuay', \texttt{"17"} $\rightarrow$ 'Pichincha').
+        \item \textit{Variables de Vivienda:} Mapeo de tipo de vivienda (\textit{vi02}), materiales de paredes/pisos/techos, fuente de agua (\textit{vi10}) y forma de tenencia (\textit{vi14}).
+    \end{itemize}
+    
+    \item \textbf{Separaci\'{o}n Metodol\'{o}gica y Filtro de Jefes de Hogar (\texttt{p04 = 1}):}
+    Para alimentar los dos modelos de hechos conceptuales de forma estad\'{i}sticamente correcta, dividimos el pipeline en dos flujos paralelos:
+    \begin{itemize}
+        \item \textbf{Flujo Laboral:} Dirigido al archivo \texttt{enemdu\_silver\_personas.csv}, donde acumulamos a todas las personas encuestadas (759.074 registros totales) sin ning\'{u}n tipo de filtro de parentesco, ya que nos interesa estudiar a toda la poblaci\'{o}n ocupada y desocupada del pa\'{i}s.
+        \item \textbf{Flujo Habitacional (Consolidado):} Para el archivo \texttt{enemdu\_silver\_consolidado.csv}, realizamos un ordenamiento por vivienda/hogar y aplicamos un filtro estricto para mantener \'{u}nicamente a las personas con parentesco \textit{p04 = 1} (Jefe de Hogar). Posteriormente, realizamos una uni\'{o}n relacional (\texttt{Merge Join}) con los datos de las viviendas. Al limitar los datos al jefe de hogar, evitamos que las caracter\'{i}sticas f\'{i}sicas de la casa se dupliquen por cada miembro de la familia (producto cartesiano), obteniendo exactamente 292.375 registros consolidados, listos para poblar el Data Warehouse de forma un\'{i}voca a nivel de vivienda.
+    \end{itemize}
+\end{enumerate}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{captura_pentaho_etl.png}
+    \caption{Dise\~{n}o del Flujo ETL de la Capa Plata (Silver) en Pentaho Spoon (\texttt{etl\_silver\_maestro.ktr})}
+    \label{fig:etl_silver}
+\end{figure}
+
+\subsection{Capa Oro (Gold): Carga Dimensional y Optimizaciones en el Data Warehouse}
+La \'{u}ltima capa de la arquitectura consolida la informaci\'{o}n en el Data Warehouse final (base de datos PostgreSQL \texttt{enemdu\_dw}) estructurada en el esquema de constelaci\'{o}n. El proceso est\'{a} automatizado en la transformaci\'{o}n \texttt{ETL\_Gold\_Maestro.ktr}, la cual ejecuta un script SQL estructurado en pasos secuenciales de carga masiva consumiendo los archivos CSV unificados en la capa Silver de MinIO, y aplica optimizaciones de rendimiento a nivel f\'{i}sico:
+
+\begin{enumerate}
+    \item \textbf{Truncamiento e Inserci\'{o}n Inicial:}
+    Para garantizar una recarga limpia de los datos y evitar inconsistencias relacionales, el proceso inicia truncando y eliminando mediante sentencias \texttt{DROP TABLE IF EXISTS ... CASCADE} las tablas de hechos y dimensiones previas, recreando el esquema de base de datos desde cero con llaves primarias serializadas auto-incrementales.
+    
+    \item \textbf{Carga Secuencial de Dimensiones (Consistencia Referencial):}
+    Para poblar las dimensiones sin violar las restricciones de integridad de claves for\'{a}neas de las tablas de hechos, la inserci\'{o}n se ejecuta en un orden estricto de precedencia:
+    \begin{itemize}
+        \item \textbf{Dimensiones Compartidas Primero:} Se cargan \texttt{dim\_tiempo} (con los per\'{i}odos e indicadores temporales de semestre y trimestre derivados) y \texttt{dim\_geografia} (con las combinaciones \'{u}nicas de provincia, cant\'{o}n, \'{a}rea y estrato de las tablas Silver).
+        \item \textbf{Dimensiones Espec\'{i}ficas Después:} Se cargan de forma independiente las tablas de demograf\'{i}a de trabajadores (\texttt{dim\_demografia\_trabajador} con todas las personas de la encuesta) y demograf\'{i}a del jefe de hogar (\texttt{dim\_demografia\_jefe} tomando \'{u}nicamente los perfiles de jefes de hogar de la tabla consolidada). Finalmente, se insertan los registros en las dimensiones descriptivas \texttt{dim\_laboral} y \texttt{dim\_infraestructura}.
+    \end{itemize}
+    
+    \item \textbf{Optimizaci\'{o}n F\'{i}sica mediante \'{I}ndices B-Tree:}
+    Justo antes de realizar la carga masiva en las tablas de hechos, creamos \'{i}ndices de tipo \textbf{B-Tree} en PostgreSQL sobre las columnas clave de las tablas de dimensiones (como el \'{a}rea, ciudad, estrato, provincia, periodo, sexo y edad). Esto acelera dr\'{a}sticamente la fase de emparejamiento (\textit{lookups}) necesaria para asociar cada registro Silver con su respectiva clave subrogada en el Data Warehouse.
+    
+    \item \textbf{Estad\'{i}sticas y Planificaci\'{o}n de Hash Joins en Memoria:}
+    Antes de ejecutar las consultas de inserci\'{o}n masiva en las tablas de hechos, la transformación ejecuta la sentencia \texttt{ANALYZE} sobre todas las tablas de dimensiones e intermedias de origen. Esto actualiza las estad\'{i}sticas internas de PostgreSQL, permitiendo que el optimizador del motor descarte b\'{u}squedas lineales pesadas y decida realizar uniones r\'{a}pidas por algoritmo \textbf{Hash Join} en memoria RAM. Gracias a esto, el procesamiento y cruce de m\'{a}s de 759.000 registros de entrada y la generaci\'{o}n de las tablas de hechos correspondientes (\texttt{fact\_estadisticas\_laborales} con 662.793 registros y \texttt{fact\_condiciones\_vivienda} con 236.438 registros, seg\'{u}n los datos resumidos en la Tabla III) se completan en menos de 3 minutos.
+    
+    \item \textbf{Carga de Tablas de Hechos con Cruces Integrales:}
+    Finalmente, insertamos la informaci\'{o}n agrupada en las tablas de hechos. El motor realiza un \texttt{JOIN} relacional completo entre la tabla Silver de origen y las dimensiones creadas (cruzando por las columnas descriptivas naturales para mapear su clave subrogada correspondiente) y calcula din\'{a}micamente las sumatorias expandidas por el factor de ponderaci\'{o}n muestral (\textit{fexp}) para asegurar que las m\'{e}tricas finales tengan validez a nivel nacional.
+\end{enumerate}
+
+\begin{table}[H]
+\caption{Volúmenes de la Capa Oro (Data Warehouse)}
+\centering
+\begin{tabular}{lr}
+\toprule
+\textbf{Tabla} & \textbf{Registros} \\
+\midrule
+\texttt{dim\_geografia} & 2.164 \\
+\texttt{dim\_tiempo} & 27 \\
+\texttt{dim\_demografia\_trabajador} & 18.874 \\
+\texttt{dim\_laboral} & 3.456 \\
+\texttt{dim\_demografia\_jefe} & 14.136 \\
+\texttt{dim\_infraestructura} & 33.756 \\
+\texttt{fact\_estadisticas\_laborales} & 662.793 \\
+\texttt{fact\_condiciones\_vivienda} & 236.438 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Visualizaci\'{o}n en Metabase: Dashboards y Cubos Interactivos (Estilo Saiku)}
+Para que toda esta informaci\'{o}n de la ENEMDU sea f\'{i}cil de explorar por parte de analistas o tomadores de decisiones, conectamos Metabase al Data Warehouse PostgreSQL (\texttt{enemdu\_dw}) y creamos tres tableros interactivos orientados a la toma de decisiones:
+\begin{enumerate}
+    \item \textbf{Dashboard 1 (Estad\'{i}sticas Laborales):} Presenta los indicadores P1 a P6 mediante gr\'{a}ficos de barras y l\'{i}neas optimizados para el an\'{a}lisis temporal y por g\'{e}nero (Fig.~\ref{fig:dash_laborales}).
+    \item \textbf{Dashboard 2 (Condiciones de Vivienda):} Expone los indicadores P7 a P12 enfocados en la calidad de infraestructura, tenencia y acceso a servicios b\'{a}sicos (Fig.~\ref{fig:dash_vivienda}).
+    \item \textbf{Dashboard 3 (OLAP - Estilo Saiku):} Dise\~{n}ado bajo el concepto de reporte multidimensional OLAP interactivo (similar a Saiku/Mondrian). Estructura las 13 preguntas de negocio como tablas din\'{a}micas (\textit{Pivot Tables}) integradas side-by-side junto a sus respectivos gr\'{a}ficos visuales (Fig.~\ref{fig:dash_olap}).
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{captura_final_laborales.png}
+    \caption{Dashboard de Estad\'{i}sticas Laborales ENEMDU 2024--2026 en Metabase (P1--P6)}
+    \label{fig:dash_laborales}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{captura_dashboard_vivienda.png}
+    \caption{Dashboard de Condiciones de Vivienda ENEMDU 2024--2026 en Metabase (P7--P12)}
+    \label{fig:dash_vivienda}
+\end{figure}
+
+Al construir estas visualizaciones, nos topamos con un reto t\'{e}cnico interesante: Metabase limita el uso de tablas din\'{a}micas cuando se construyen a partir de consultas SQL nativas directas. Para solucionar esto sin perder flexibilidad ni velocidad, dise\~{n}amos una arquitectura de consulta en dos capas (\textit{Question-as-a-Source}):
+\begin{itemize}
+    \item \textbf{Capa Base SQL:} Consultas SQL nativas agregadas que seleccionan las m\'{e}tricas y las dimensiones del DW, guardadas como preguntas de Metabase.
+    \item \textbf{Capa GUI OLAP:} Preguntas construidas en el Query Builder visual que consumen la Capa Base como si fuera una tabla virtual, habilitando el motor de tablas din\'{a}micas y permitiendo operaciones interactivas de \textit{Drill-down} (despliegue jer\'{a}rquico por A\~{n}o $\rightarrow$ Provincia $\rightarrow$ \'{A}rea) y \textit{Slicing} (filtrado).
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{captura_olap_dashboard.png}
+    \caption{Dashboard OLAP ``Cubos ENEMDU 2024--2026'' en Metabase: tablas din\'{a}micas (izquierda) y gr\'{a}ficos visuales (derecha) por pregunta de negocio}
+    \label{fig:dash_olap}
+\end{figure}
+
+El dise\~{n}o de la interfaz organiza cada indicador en un bloque horizontal de doble columna (ancho 12 y alto 9): a la izquierda la tabla din\'{a}mica OLAP y a la derecha su gr\'{a}fico correspondiente, resolviendo la limitaci\'{o}n de visualizaci\'{o}n y permitiendo una exploraci\'{o}n tanto num\'{e}rica como visual de la ENEMDU. La Tabla IV resume los principales hallazgos anal\'{i}ticos obtenidos en el Data Warehouse:
+
+\begin{table}[H]
+\caption{Principales Resultados Analíticos (Capa Oro)}
+\centering
+\begin{tabular}{lp{8cm}}
+\toprule
+\textbf{Indicador} & \textbf{Hallazgo Principal} \\
+\midrule
+Desempleo (P1) & El \'{a}rea urbana concentra la mayor PEA; la tasa de desempleo se redujo de 2024 a 2026. \\
+Ingreso (P2) & Postgrado: USD 1.638,53/hombre vs. USD 1.333,83/mujer (2025). Brecha de g\'{e}nero persistente. \\
+Horas (P3) & Socios activos en Orellana lideran con 58,7 hrs/semana (2024). \\
+Informalidad (P6) & El grupo 40--64 a\~{n}os concentra 5,9M de informales con ingreso prom. USD 247,19. \\
+Agua (P7) & Orellana rural: solo 16,0\% accede a red p\'{u}blica. Pichincha rural: 89,6\%. \\
+Hacinamiento (P9) & Promedio: 3,3 cuartos por hogar; 2,3 dormitorios. Estable 2024-2026. \\
+Tenencia (P10) & Modalidad \textit{prestada/cedida} lidera en Pichincha, Guayas y Manab\'{i}. \\
+Hacin. cr\'{i}tico (P12) & Guayas: 25.014 hogares sin agua y en hacinamiento cr\'{i}tico (2024). \\
+Drill-Across (P13) & Provincias con mayores ingresos (Gal\'{a}pagos, Pichincha) presentan menor hacinamiento y mayor acceso a agua de red p\'{u}blica. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{An\'{a}lisis Drill-Across: Integraci\'{o}n y Cruce de Tablas de Hechos}
+Uno de los mayores desaf\'{i}os en la explotaci\'{o}n de un Data Warehouse en constelaci\'{o}n es realizar an\'{a}lisis que crucen m\'{e}tricas de distintas tablas de hechos que poseen granularidades diferentes. En nuestro caso, la relaci\'{o}n entre el bienestar econ\'{o}mico y laboral de las personas (\texttt{fact\_estadisticas\_laborales}) y la calidad de sus viviendas (\texttt{fact\_condiciones\_vivienda}). Un error com\'{u}n consiste en realizar un \texttt{JOIN} directo de ambas tablas a nivel de hechos, lo que provocar\'{i}a duplicaciones debido a la relaci\'{o}n de muchos a muchos de sus registros.
+
+De acuerdo con las mejores pr\'{a}cticas de Kimball \cite{kimball}, este requerimiento se resuelve mediante una consulta \textbf{Drill-Across}. Para ello, se estructuran dos subconsultas independientes agrupadas a nivel de las dimensiones compartidas (conformadas): \texttt{dim\_geografia} (por provincia) y \texttt{dim\_tiempo} (por a\~{n}o). Finalmente, se realiza un \texttt{JOIN} externo o interno entre las subconsultas sobre dichas dimensiones. 
+
+A continuaci\'{o}n se presenta la consulta SQL final implementada para Metabase para responder a la Pregunta 13:
+
+\begin{verbatim}
+WITH query_laboral AS (
+    SELECT 
+        g.provincia, t.anio,
+        ROUND(SUM(CASE WHEN f.ingreso_total_expandido > 0 
+            AND f.ingreso_total_expandido < 999999 * f.cantidad_poblacion 
+            THEN f.ingreso_total_expandido ELSE 0 END) / 
+            NULLIF(SUM(CASE WHEN f.ingreso_total_expandido > 0 
+            AND f.ingreso_total_expandido < 999999 * f.cantidad_poblacion 
+            THEN f.cantidad_poblacion ELSE 0 END), 0), 2) as ingreso_promedio,
+        ROUND(100.0 * SUM(CASE WHEN l.condicion_actividad LIKE 'Desempleo%' 
+            THEN f.cantidad_poblacion ELSE 0 END) / 
+            NULLIF(SUM(CASE WHEN l.condicion_actividad NOT IN ('Inactivo', 'No aplica') 
+            THEN f.cantidad_poblacion ELSE 0 END), 0), 2) as tasa_desempleo
+    FROM fact_estadisticas_laborales f
+    JOIN dim_geografia g ON f.id_geografia = g.id_geografia
+    JOIN dim_tiempo t ON f.id_tiempo = t.id_tiempo
+    JOIN dim_laboral l ON f.id_laboral = l.id_laboral
+    GROUP BY g.provincia, t.anio
+),
+query_vivienda AS (
+    SELECT 
+        g.provincia, t.anio,
+        ROUND(SUM(f.cantidad_hogares)) as total_hogares,
+        ROUND(SUM(f.habitantes_totales_expandidos) / 
+            NULLIF(SUM(f.dormitorios_totales_expandidos), 0), 2) as personas_por_dormitorio,
+        ROUND(100.0 * SUM(CASE WHEN i.fuente_agua = 'Red publica' 
+            THEN f.cantidad_hogares ELSE 0 END) / 
+            NULLIF(SUM(f.cantidad_hogares), 0), 1) as pct_agua_red_publica
+    FROM fact_condiciones_vivienda f
+    JOIN dim_geografia g ON f.id_geografia = g.id_geografia
+    JOIN dim_tiempo t ON f.id_tiempo = t.id_tiempo
+    JOIN dim_infraestructura i ON f.id_infraestructura = i.id_infraestructura
+    GROUP BY g.provincia, t.anio
+)
+SELECT 
+    l.anio, l.provincia, l.ingreso_promedio, l.tasa_desempleo,
+    v.total_hogares, v.personas_por_dormitorio, v.pct_agua_red_publica
+FROM query_laboral l
+JOIN query_vivienda v ON l.provincia = v.provincia AND l.anio = v.anio
+ORDER BY l.anio, l.ingreso_promedio DESC LIMIT 5;
+\end{verbatim}
+
+Como se observa en la Tabla V, el cruce dimensional revela correlaciones socioecon\'{o}micas directas. Por ejemplo, en el a\~{n}o 2024, Gal\'{a}pagos y Pichincha registran los ingresos promedio m\'{a}s altos del pa\'{i}s (USD 1.215,57 y USD 636,53, respectivamente) y, concurrentemente, presentan mejores indicadores habitacionales: menor tasa de hacinamiento (1,50 y 1,37 personas por dormitorio) y una cobertura de agua por red p\'{u}blica sobresaliente (92,8\% y 98,0\%). Por el contrario, provincias con ingresos promedio m\'{a}s bajos, como Esmeraldas (USD 385,64), exhiben altos niveles de hacinamiento (1,85 personas por dormitorio), menor cobertura de agua potable (61,5\%) y una de las tasas de desempleo m\'{a}s elevadas (8,63\%).
+
+\begin{table}[H]
+\caption{Resultados del Análisis Drill-Across (Año 2024)}
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcrrrc}
+\toprule
+\textbf{Provincia} & \textbf{Ingreso Prom. (USD)} & \textbf{Desempleo (\%)} & \textbf{Hogares} & \textbf{Hab./Dorm.} & \textbf{Agua Red (\%)} \\
+\midrule
+Galapagos & 1.215,57 & 2,84\% & 5.798 & 1,50 & 92,8\% \\
+Pichincha & 636,53 & 7,35\% & 1.000.920 & 1,37 & 98,0\% \\
+Azuay & 524,08 & 2,91\% & 257.824 & 1,32 & 92,5\% \\
+El Oro & 504,46 & 4,76\% & 217.203 & 1,57 & 94,2\% \\
+Tungurahua & 496,04 & 2,13\% & 196.320 & 1,30 & 74,2\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{pregunta13.png}
+    \caption{Visualización del Análisis Drill-Across (Pregunta 13) en Metabase: Tabla Dinámica (Izquierda) y Gráfico de Relación Ingresos vs. Desempleo por Provincia (Derecha)}
+    \label{fig:pregunta13}
+\end{figure}
+
+\subsection{Definici\'{o}n del Esquema Multidimensional (Mondrian OLAP) y Consultas MDX}
+Para posibilitar la explotaci\'{o}n anal\'{i}tica avanzada mediante servidores de Inteligencia de Negocios (BI Server) y clientes OLAP (como Pentaho Schema Workbench o Saiku), dise\~{n}amos y configuramos un esquema Mondrian en formato XML. Este esquema mapea las tablas f\'{i}sicas del Data Warehouse (\texttt{enemdu\_dw}) a un modelo multidimensional con dos cubos: \texttt{EstadisticasLaborales} y \texttt{CondicionesVivienda}.
+
+El esquema Mondrian define jerarqu\'{i}as espec\'{i}ficas para cada perspectiva, permitiendo realizar operaciones de \textit{Drill-down} y \textit{Slicing}. Para el cubo laboral, se implementaron f\'{o}rmulas de agregaci\'{o}n en lenguaje MDX (Multidimensional Expressions) con el fin de calcular promedios ponderados en tiempo real. Por ejemplo, el ingreso promedio ponderado se define como la divisi\'{o}n de la m\'{e}trica de ingresos expandida para la poblaci\'{o}n ponderada total.
+
+Para validar el comportamiento del cubo relacional, se formularon consultas MDX para dar respuesta directa a las preguntas de negocio hist\'{o}ricas planteadas en la Fase I. A continuaci\'{o}n se detallan tres consultas clave aplicadas sobre el esquema:
+
+\begin{enumerate}
+    \item \textbf{Evoluci\'{o}n del Desempleo (P1):} Esta consulta extrae la sumatoria de la poblaci\'{o}n desocupada hist\'{o}ricamente, cruzada por el a\~{n}o y el \'{a}rea de residencia:
+    \begin{verbatim}
+SELECT 
+  {[Measures].[Poblacion Expandida]} ON COLUMNS,
+  CROSSJOIN(
+    [Tiempo].[Anio].Members,
+    [Estructura Laboral].[Condicion Actividad].[Desempleo abierto]
+  ) ON ROWS
+FROM [EstadisticasLaborales]
+    \end{verbatim}
+
+    \item \textbf{Ingreso Laboral por G\'{e}nero e Instrucci\'{o}n (P2):} Permite obtener el ingreso promedio ponderado cruzado de los trabajadores:
+    \begin{verbatim}
+SELECT 
+  {[Measures].[Ingreso Promedio Ponderado]} ON COLUMNS,
+  CROSSJOIN(
+    [Demografia Trabajador].[Genero].Members,
+    [Demografia Trabajador].[Nivel Instruccion].Members
+  ) ON ROWS
+FROM [EstadisticasLaborales]
+    \end{verbatim}
+
+    \item \textbf{Acceso a Servicios B\'{a}sicos de Hogares (P7):} Realiza una consulta sobre el cubo de viviendas para evaluar el acceso a red de agua por provincia:
+    \begin{verbatim}
+SELECT 
+  {[Measures].[Hogares Expandidos]} ON COLUMNS,
+  CROSSJOIN(
+    [Geografia].[Provincia].Members,
+    [Infraestructura].[Acceso Agua].Members
+  ) ON ROWS
+FROM [CondicionesVivienda]
+    \end{verbatim}
+\end{enumerate}
+
+Este esquema Mondrian XML se almacena de forma centralizada en el repositorio de c\'{o}digo y permite su despliegue inmediato tanto en clientes ligeros de escritorio como en el servidor de Business Intelligence oficial de Pentaho.
+
+\subsection{Despliegue y Explotaci\'{o}n en Pentaho Schema Workbench y Pentaho BI Server}
+Para validar y explotar el cubo OLAP de forma formal dentro del ecosistema de Pentaho, implementamos el flujo de metadatos utilizando Pentaho Schema Workbench y Pentaho Business Intelligence (BI) Server:
+
+\begin{enumerate}
+    \item \textbf{Pentaho Schema Workbench:} Importamos el esquema Mondrian XML (\texttt{enemdu\_mondrian\_schema.xml}) y lo conectamos a la base de datos PostgreSQL (\texttt{enemdu\_dw}) mediante el driver JDBC de PostgreSQL (\texttt{org.postgresql.Driver}). A trav\'{e}s de la interfaz de Schema Workbench, realizamos la validaci\'{o}n estructural del esquema relacional (verificando la existencia de tablas de hechos y dimensiones, y claves for\'{a}neas) y configuramos las jerarqu\'{i}as y f\'{o}rmulas de agregaci\'{o}n MDX en tiempo real.
+    \item \textbf{Pentaho BI Server:} Para disponibilizar el cubo en la web, configuramos el origen de datos JNDI/JDBC de PostgreSQL en la consola de administraci\'{o}n de Pentaho (puerto 5432, base de datos \texttt{enemdu\_dw}). Luego, importamos el archivo de definici\'{o}n de esquema Mondrian en la secci\'{o}n de fuentes de datos de Pentaho User Console (PUC) y lo asociamos con la conexi\'{o}n creada, permitiendo la ejecuci\'{o}n del servidor OLAP Mondrian.
+    \item \textbf{Clientes OLAP (Saiku Analytics y Pivot4J):} El cubo desplegado permite realizar consultas anal\'{i}ticas directas y visuales mediante Saiku Analytics y Pivot4J integrados en Pentaho. A trav\'{e}s de operaciones interactivas como \textit{Drill-down} (desglosar de Provincia a Ciudad), \textit{Slicing} (filtrar por A\~{n}o) y \textit{Dicing} (cruzar Demograf\'{i}a del Jefe de Hogar con Infraestructura), pudimos validar din\'{a}micamente el comportamiento de ambos cubos anal\'{i}ticos y corroborar las respuestas obtenidas.
+\end{enumerate}
+
+En las figuras \ref{fig:captura_schema_workbench} y \ref{fig:captura_saiku_olap} se detallan visualmente el proceso de validación estructural del esquema Mondrian XML y la interfaz de análisis multidimensional de Saiku en producción, respectivamente.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\linewidth]{captura_schema_workbench.png}
+    \caption{Validación del esquema Mondrian XML de la ENEMDU en Pentaho Schema Workbench}
+    \label{fig:captura_schema_workbench}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{captura_saiku_olap.png}
+    \caption{Explotación y pivotación analítica multidimensional en Saiku Analytics (Pentaho BI Server)}
+    \label{fig:captura_saiku_olap}
+\end{figure}
+
+
+\subsection{ Políticas y Estrategias de Actualización del Data Warehouse}
+\label{subsec:politicas_actualizacion}
+
+Para garantizar la sostenibilidad operativa, consistencia y eficiencia en el ciclo de vida del Data Warehouse de la ENEMDU, se abandonó el esquema de reconstrucción totalizada y se establecieron las siguientes políticas de refresco analítico:
+
+\begin{itemize}
+    \item \textbf{Frecuencia de Ejecución (Planificación Condicional):} A diferencia de los entornos transaccionales diarios, el pipeline maestro en Pentaho PDI se programará para ejecutarse de forma \textbf{mensual }. El flujo iniciará con un paso de verificación en la Capa Bronce (MinIO); si no se detecta un nuevo archivo de microdatos o una actualización histórica por parte del INEC, el proceso abortará controladamente sin consumir recursos de cómputo en PostgreSQL.
+    
+    \item \textbf{Refresco Total (\textit{Full Reload}) de Dimensiones Descriptivas:} Las tablas \texttt{dim\_laboral},  la tabla \texttt{dim\_infraestructura} y \texttt{dim\_geografia} presentan una volatilidad nula o ínfima huella en memoria (menos de 4.000 registros combinados, como se detalla en la Tabla III). Por lo tanto, se mantendrán bajo una política de \textbf{truncado y recarga completa} en cada ejecución. Esto asegura la homogeneización inmediata si el INEC modifica o añade una etiqueta descriptiva en sus diccionarios de variables.
+    
+    \item \textbf{Carga Incremental por Partición Temporal (Delta de Período):} Para las dimensiones demográficas (\texttt{dim\_demografia\_trabajador}, \texttt{dim\_demografia\_jefe}) y las tablas de hechos (\texttt{fact\_estadisticas\_laborales} y \texttt{fact\_condiciones\_vivienda}), las cuales concentran el grueso de los registros (más de 900.000 tuplas), se implementa una estrategia de \textbf{carga incremental basada en el atributo \texttt{periodo}}.
+\end{itemize}
+
+\begin{quote}
+    \textbf{Mecánica del Delta:} El pipeline consultará el período máximo procesado en el Data Warehouse mediante la sentencia \texttt{SELECT MAX(periodo) FROM dim\_tiempo}. El flujo de Pentaho PDI filtrará y extraerá de la Capa Silver \textbf{exclusivamente aquellos registros cuyo identificador temporal sea estrictamente superior al residuo en la base de datos}, evitando el re-procesamiento innecesario de los años históricos consolidados (2024 y 2025) y optimizando el tiempo de ejecución en la Capa Oro.
+\end{quote}
+
+
+\subsection{Principales Lecciones de Arquitectura y Dise\~{n}o}
+Durante la realizaci\'{o}n de este proyecto, acumulamos aprendizajes de gran valor sobre el dise\~{n}o y despliegue de almacenes de datos:
+\begin{itemize}
+    \item \textbf{Separaci\'{o}n en Flujos Paralelos:} Separar las personas y los hogares en dos canales fue la decisi\'{o}n de dise\~{n}o que nos salv\'{o} de lidiar con productos cartesianos desastrosos, permitiendo obtener recuentos exactos y v\'{a}lidos a nivel de vivienda.
+    \item \textbf{Procesamiento Relacional en Lote:} Dejar las uniones l\'{o}gicas complejas en manos de PostgreSQL y optimizarlas con \'{i}ndices y comandos de actualizaci\'{o}n estad\'{i}stica redujo el tiempo de procesamiento de horas a escasos minutos.
+    \item \textbf{Pre-agregaci\'{o}n de Factores Muestrales:} Incorporar el factor de expansi\'{o}n en los c\'{a}lculos a nivel de fila dentro de la capa Plata garant\'{i}zo que cualquier agregaci\'{o}n din\'{a}mica generada por la herramienta de Business Intelligence mantenga rigor y validez estad\'{i}stica muestral.
+\end{itemize}
+
+\section{Fase V: Modelado Predictivo y Aprendizaje Autom\'{a}tico}
+Con el Data Warehouse estructurado y consolidado en la Capa Oro, extendimos el valor del proyecto mediante el desarrollo de un pipeline anal\'{i}tico avanzado de aprendizaje autom\'{a}tico (Machine Learning) acelerado por hardware (GPU NVIDIA GeForce RTX 3050 CUDA). El objetivo es pasar del an\'{a}lisis descriptivo al predictivo, abordando dos tareas fundamentales de negocio:
+\begin{enumerate}
+    \item \textbf{Clasificaci\'{o}n (Predicci\'{o}n de Empleo Adecuado):} Clasificar si un individuo encuestado obtendr\'{a} un empleo de calidad (adecuado) o no, utilizando caracter\'{i}sticas demogr\'{a}ficas, geogr\'{a}ficas y temporales.
+    \item \textbf{Regresi\'{o}n (Predicci\'{o}n de Ingreso Laboral):} Estimar el salario o ingreso mensual (en USD) de la poblaci\'{o}n activa ocupada, filtrando valores nulos y outliers (excluyendo el 0,5\% superior de mayores ingresos para evitar sesgo extremo).
+\end{enumerate}
+
+\subsection{Selección y Análisis de Variables (Features)}
+La selección de las variables de entrada para los modelos predictivos de clasificación y regresión no se realizó de manera arbitraria, sino que responde a un análisis fundamentado en la teoría económica de los mercados laborales (por ejemplo, la teoría del capital humano y la econometría laboral de Mincer) junto con una validación de su relevancia estadística en los microdatos de la ENEMDU.
+
+\subsubsection{Caso 1: Variables de Entrada para la Clasificación (Empleo Adecuado)}
+El objetivo es clasificar si un individuo tiene un empleo adecuado (ingreso mensual $\geq$ SBU y jornada completa). Las variables categóricas y continuas seleccionadas y su justificación analítica son:
+\begin{itemize}
+    \item \textbf{Variables de Capital Humano y Demografía:} El \textit{nivel\_instruccion} y la \textit{edad} son determinantes directos del perfil del individuo en el mercado laboral. De acuerdo con la literatura macroeconómica y los informes del INEC, los individuos con mayor nivel de instrucción y madurez demográfica presentan tasas de subempleo e informalidad significativamente más bajas.
+    \item \textbf{Variables Demográficas y de Vulnerabilidad:} El \textit{sexo}, \textit{estado\_civil} y \textit{autoidentificacion\_etnica} capturan las barreras de género, responsabilidades familiares y la segmentación histórico-social en el mercado laboral ecuatoriano. Estadísticamente, las mujeres y las minorías étnicas registran una probabilidad sistemáticamente menor de acceder a contratos estables de jornada completa.
+    \item \textbf{Variables Geográficas:} El \textit{area} (urbano/rural) y la \textit{provincia} controlan las disparidades económicas regionales. El empleo adecuado está concentrado en los polos urbanos (Pichincha, Guayas), mientras que el sector rural muestra un alto predominio de subempleo agrícola e informalidad.
+    \item \textbf{Variables del Puesto de Trabajo:} El \textit{grupo\_ocupacional} (tipo de funciones), el \textit{sector\_empleo} (formal vs. informal) y la \textit{categoria\_ocupacional} (público, privado, por cuenta propia) determinan directamente la calidad de la inserción laboral del individuo.
+\end{itemize}
+
+\subsubsection{Caso 2: Variables de Entrada para la Regresión (Ingreso Mensual)}
+Para estimar el salario mensual real en dólares, se adopta una especificación inspirada en la Ecuación de Mincer, que modela los ingresos en función de:
+\begin{itemize}
+    \item \textbf{Capital Humano y Demografía:} El \textit{nivel\_instruccion} y la \textit{edad} modelan de forma no lineal los retornos salariales asociados al nivel educativo y la trayectoria etaria del individuo, capturando comportamientos cóncavos en los ingresos reales a medida que avanza la edad.
+    \item \textbf{Jornada Laboral:} Se añade de forma exclusiva la variable numérica \textbf{\textit{horas\_semanales}}. Las horas trabajadas a la semana son un regresor fundamental en la regresión de ingresos, ya que permiten explicar la variabilidad de salarios en trabajadores a tiempo parcial, jornaleros e independientes.
+    \item \textbf{Estructura del Puesto:} El \textit{grupo\_ocupacional} y el \textit{sector\_empleo} son esenciales para capturar las escalas salariales reguladas por el Ministerio del Trabajo en el sector público y privado formal, versus la alta variabilidad del sector informal.
+    \item \textbf{Exclusión de Target Leakage:} Se excluye rigurosamente la variable \textit{condicion\_actividad} del modelo de regresión. Dado que la condición de actividad (adecuado, subempleo, desempleo) se construye explícitamente a partir de los ingresos y las horas semanales trabajadas, su inclusión como característica de entrada causaría una fuga de información (\textit{target leakage}), invalidando el valor predictivo real del modelo.
+\end{itemize}
+
+\subsection{Justificación de la Selección de Modelos}
+Para abordar ambas tareas predictivas de forma rigurosa, se seleccionaron dos tipos de algoritmos teóricamente fundamentados para datos tabulares socioeconómicos:
+\begin{itemize}
+    \item \textbf{Modelos Lineales de Referencia (Baselines):} Se utilizaron la Regresión Logística (para clasificación) y la Regresión Ridge (para regresión). Estos modelos actúan como línea base para evaluar si la complejidad de otros algoritmos está justificada. Además, la Regresión Ridge aplica una penalización L2 sobre los coeficientes, lo que ayuda a controlar la multicolinealidad inherente a la gran cantidad de variables categóricas correlacionadas en la ENEMDU.
+    \item \textbf{Modelos de Ensamble de Árboles (LightGBM, XGBoost y CatBoost):} Estos algoritmos de Gradient Boosting son el estado del arte para datos tabulares estructurados debido a sus ventajas clave:
+    \begin{itemize}
+        \item Capacidad intrínseca para modelar relaciones no lineales e interacciones complejas (por ejemplo, cómo el impacto del nivel educativo varía según la provincia o el género) sin requerir ingeniería manual de variables.
+        \item Robustez frente a outliers y distribuciones con fuerte asimetría (como la de los ingresos en la regresión).
+        \item \textbf{LightGBM:} Optimizado para velocidad y bajo consumo de memoria mediante el crecimiento por hojas (\textit{leaf-wise}), idóneo para el gran volumen de microdatos históricos.
+        \item \textbf{XGBoost:} Aplica regularización avanzada y poda óptima de árboles (\textit{depth-wise}), controlando eficazmente el sobreajuste.
+        \item \textbf{CatBoost:} Diseñado específicamente para manejar de forma eficiente las variables categóricas (estado civil, provincia, etnia) a través de estadísticas de objetivo ordenadas (\textit{Ordered Target Statistics}), evitando la expansión dimensional de la codificación rápida tradicional.
+    \end{itemize}
+\end{itemize}
+
+\subsection{Dise\~{n}o y Preparaci\'{o}n del Experimento}
+Para asegurar un modelado robusto y realista, implementamos las siguientes estrategias:
+\begin{itemize}
+    \item \textbf{Definición de Variables Objetivo (Targets) y de Entrada (Features):} Para guiar el aprendizaje automático, definimos explícitamente las variables a predecir y los atributos de entrada, garantizando consistencia y evitando sesgos:
+    \begin{itemize}
+        \item \textbf{Clasificación:} La variable objetivo es binaria (1 si el individuo tiene \textit{Empleo Adecuado} ---ingresos $\geq$ salario básico y jornada completa--- y 0 en caso contrario). Las variables de entrada (features) incluyen atributos demográficos (\textit{sexo, edad, rango\_edad, nivel\_instruccion, estado\_civil, autoidentificacion\_etnica}), geográficos (\textit{area, provincia}) y laborales del puesto (\textit{grupo\_ocupacional, sector\_empleo, categoria\_ocupacional}).
+        \item \textbf{Regresión:} La variable objetivo es continua (\textit{ingreso\_mensual} del trabajador en USD). Las variables de entrada incluyen los mismos atributos demográficos y geográficos de la clasificación, los atributos laborales del puesto, y se añade la variable numérica de jornada laboral \textbf{\textit{horas\_semanales}} (horas trabajadas a la semana). Se excluye estrictamente \textit{condicion\_actividad} para evitar fuga de información (\textit{target leakage}).
+    \end{itemize}
+    \item \textbf{Divisi\'{o}n Temporal Estricta:} Entrenamos los modelos utilizando los datos hist\'{o}ricos completos de los a\~{n}os 2024 y 2025 (506.886 registros para clasificaci\'{o}n y 282.373 para regresi\'{o}n). Evaluamos el rendimiento de generalizaci\'{o}n sobre el trimestre Q1 del a\~{n}o 2026 (62.876 y 35.015 registros respectivamente). Esto simula el escenario real de predecir el futuro laboral con datos hist\'{o}ricos del pasado.
+    \item \textbf{Preprocesamiento Robusto:} Dise\~{n}amos un preprocesador usando \textit{scikit-learn Pipeline}. Escalamos las variables num\'{e}nicas (\textit{edad} y \textit{horas\_semanales}) y codificamos ordinalmente las variables categ\'{o}ricas socioecon\'{o}micas. Adicionalmente, aplicamos transformaci\'{o}n logar\'{i}tmica ($\log(1+x)$) al objetivo de regresi\'{o}n para suavizar su distribuci\'{o}n de cola pesada.
+    \item \textbf{B\'{u}squeda de Hiperpar\'{a}metros y Validaci\'{o}n Cruzada:} Utilizamos validaci\'{o}n cruzada de 5 pliegues (\textit{5-fold CV}) acoplada a una b\'{u}squeda aleatoria (\textit{RandomizedSearchCV} de 15 iteraciones) para hallar la combinaci\'{o}n \'{o}ptima de par\'{a}metros en cada algoritmo.
+    \item \textbf{Garant\'{i}a de Balanceo:} Aplicamos balanceo de pesos de clases (\textit{class weights}) en los modelos de clasificaci\'{o}n para evitar que el desbalanceo natural del mercado (72,5\% de empleo no adecuado) sesgara las predicciones.
+\end{itemize}
+
+\subsection{Resultados de la Tarea de Clasificaci\'{o}n}
+Evaluamos un modelo lineal de referencia (Regresi\'{o}n Log\'{i}stica en CPU) contra tres algoritmos avanzados acelerados por GPU: LightGBM (GPU), XGBoost (CUDA) y CatBoost (GPU). Los resultados detallados en la Tabla VI evidencian la enorme superioridad de los modelos de ensamble de \'{a}rboles frente al baseline.
+
+\begin{table}[htbp]
+\caption{Comparativa de Rendimiento en Clasificaci\'{o}n (Test Set 2026 Q1)}
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccccr}
+\toprule
+\textbf{Modelo} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} & \textbf{AUC-ROC (Test)} & \textbf{Tiempo Search} \\
+\midrule
+Logistic Regression (CPU Baseline) & 0,8498 & 0,6746 & 0,8626 & 0,7571 & 0,9034 & 1,6 min \\
+\textbf{LightGBM (GPU) (Mejor)} & \textbf{0,8783} & \textbf{0,7137} & \textbf{0,9205} & \textbf{0,8041} & \textbf{0,9594} & \textbf{35,3 min} \\
+XGBoost (CUDA) & 0,8785 & 0,7148 & 0,9188 & 0,8041 & 0,9594 & 5,0 min \\
+CatBoost (GPU) & 0,8775 & 0,7122 & 0,9205 & 0,8031 & 0,9592 & 12,3 min \\
+\bottomrule
+\end{tabular}%
+}
+\label{tab:res_clasificacion}
+\end{table}
+
+Los modelos basados en gradiente obtuvieron un excelente coeficiente de \textbf{AUC-ROC de 0,9594} en el conjunto de prueba (Fig. \ref{fig:roc_clasificacion}). El ajuste de balanceo permiti\'{o} alcanzar una sensibilidad o recall excepcional del \textbf{92,05\%}, indicando que el modelo es altamente sensible para detectar perfiles con empleo de calidad en base a sus factores geogr\'{a}ficos y demogr\'{a}ficos.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{final_classification_roc.png}
+    \caption{Curvas ROC de Clasificaci\'{o}n (Baselines vs. Modelos GPU)}
+    \label{fig:roc_clasificacion}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{final_classification_fi.png}
+    \caption{Importancia de Variables (Feature Importance) en la Clasificaci\'{o}n}
+    \label{fig:fi_clasificacion}
+\end{figure}
+
+El an\'{a}lisis de importancia de caracter\'{i}sticas (Fig. \ref{fig:fi_clasificacion}) revel\'{o} que la \textbf{edad}, el \textbf{sexo} y el \textbf{nivel\_instruccion} son los tres mayores predictores que determinan la obtenci\'{o}n de un empleo adecuado en Ecuador.
+
+Para complementar el análisis de desempeño de clasificación en un punto fijo de operación, se construyó la Matriz de Confusión sobre el conjunto de prueba de Q1 2026 (62.876 registros), detallada en la Tabla \ref{tab:matriz_confusion}. Los valores obtenidos reflejan un desglose preciso del comportamiento del mejor clasificador (LightGBM):
+\begin{itemize}
+    \item \textbf{Verdaderos Negativos (TN = 39.515):} Individuos en subempleo, desempleo o inactividad laboral clasificados correctamente como no pertenecientes a la categoría de empleo adecuado.
+    \item \textbf{Falsos Positivos (FP = 6.299):} Individuos en situaciones laborales vulnerables o informales que el modelo clasificó erróneamente con perfil de empleo adecuado.
+    \item \textbf{Falsos Negativos (FN = 1.356):} Trabajadores con empleo de calidad que el modelo clasificó erróneamente dentro de la categoría general de otros tipos de empleo.
+    \item \textbf{Verdaderos Positivos (TP = 15.706):} Trabajadores con empleo adecuado identificados de forma correcta según sus perfiles sociodemográficos y geográficos.
+\end{itemize}
+El bajo conteo de falsos negativos (solo 1.356 errores frente a 15.706 aciertos en la clase positiva) ratifica la alta sensibilidad o Recall (92,05\%) del modelo optimizado bajo balanceo de clases, asegurando la capacidad del sistema para detectar exitosamente a la población con empleo de calidad.
+
+\begin{table}[htbp]
+\caption{Matriz de Confusión en la Clasificación (Test Set 2026 Q1)}
+\centering
+\begin{tabular}{lcc}
+\toprule
+ & \textbf{Predicho: Otro (0)} & \textbf{Predicho: Emp. Adecuado (1)} \\
+\midrule
+\textbf{Real: Otro (0)} & TN = 39.515 & FP = 6.299 \\
+\textbf{Real: Emp. Adecuado (1)} & FN = 1.356 & TP = 15.706 \\
+\bottomrule
+\end{tabular}
+\label{tab:matriz_confusion}
+\end{table}
+
+\subsection{Resultados de la Tarea de Clasificación con Balanceo SMOTE y Optimización}
+Para evaluar una estrategia de sobremuestreo frente al desbalanceo de clases natural de la ENEMDU (donde el empleo adecuado representa el 27,5\% de los registros), implementamos un experimento utilizando la técnica de sobremuestreo sintético \textbf{SMOTE} (Synthetic Minority Over-sampling Technique). Esta técnica genera nuevos ejemplos sintéticos en el espacio continuo y categórico codificado para la clase minoritaria (Empleo Adecuado) hasta equiparar el volumen de la clase mayoritaria en el conjunto de entrenamiento (367.440 registros por clase, sumando 734.880 tuplas totales).
+
+Para este experimento, los modelos se optimizaron mediante una búsqueda aleatoria de hiperparámetros (\textit{RandomizedSearchCV} de 4 iteraciones con 3 pliegues de validación cruzada), desactivando la ponderación de clase interna de los algoritmos para que el balanceo dependa enteramente de la distribución generada por SMOTE. La Tabla \ref{tab:res_clasificacion_smote} detalla el rendimiento predictivo evaluado sobre el conjunto de test de Q1 2026.
+
+\begin{table}[htbp]
+\caption{Comparativa de Rendimiento en Clasificación con SMOTE y Búsqueda}
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccccr}
+\toprule
+\textbf{Modelo} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} & \textbf{AUC-ROC (Test)} & \textbf{Tiempo Search} \\
+\midrule
+Logistic Regression (SMOTE) & 0,8503 & 0,6757 & 0,8619 & 0,7575 & 0,9033 & 42,0 s \\
+\textbf{LightGBM (SMOTE) (Mejor)} & \textbf{0,8954} & \textbf{0,7855} & \textbf{0,8456} & \textbf{0,8144} & \textbf{0,9584} & \textbf{185,9 s} \\
+XGBoost (SMOTE) & 0,8931 & 0,7727 & 0,8586 & 0,8134 & 0,9583 & 25,0 s \\
+CatBoost (SMOTE) & 0,8941 & 0,7801 & 0,8493 & 0,8132 & 0,9582 & 67,1 s \\
+\bottomrule
+\end{tabular}%
+}
+\label{tab:res_clasificacion_smote}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{smote_classification_roc.png}
+    \caption{Curvas ROC de Clasificación utilizando Balanceo SMOTE}
+    \label{fig:roc_clasificacion_smote}
+\end{figure}
+
+El clasificador basado en \textbf{LightGBM (SMOTE)} obtuvo el mejor rendimiento global con un F1-Score de \textbf{0,8144} y una precisión de \textbf{78,55\%}. La curva ROC resultante se presenta en la Fig. \ref{fig:roc_clasificacion_smote}. La Tabla \ref{tab:matriz_confusion_smote} expone la Matriz de Confusión para el mejor modelo (LightGBM con SMOTE) y la Fig. \ref{fig:matriz_confusion_smote_grafica} ilustra su mapa de calor correspondiente.
+
+\begin{table}[htbp]
+\caption{Matriz de Confusión de LightGBM con SMOTE (Test Set 2026 Q1)}
+\centering
+\begin{tabular}{lcc}
+\toprule
+ & \textbf{Predicho: Otro (0)} & \textbf{Predicho: Emp. Adecuado (1)} \\
+\midrule
+\textbf{Real: Otro (0)} & TN = 41.875 & FP = 3.939 \\
+\textbf{Real: Emp. Adecuado (1)} & FN = 2.635 & TP = 14.427 \\
+\bottomrule
+\end{tabular}
+\label{tab:matriz_confusion_smote}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\linewidth]{smote_confusion_matrix.png}
+    \caption{Mapa de Calor de la Matriz de Confusión (LightGBM con SMOTE)}
+    \label{fig:matriz_confusion_smote_grafica}
+\end{figure}
+
+
+\subsection{Resultados de la Tarea de Clasificación con Submuestreo (Undersampling) y Optimización}
+Para evaluar la estrategia inversa, implementamos un experimento utilizando la técnica de submuestreo aleatorio \textbf{RandomUnderSampler}. Esta técnica balancea los datos de entrenamiento mediante la eliminación aleatoria de registros de la clase mayoritaria (Otros) hasta igualar el volumen de la clase minoritaria (Empleo Adecuado), reduciendo el conjunto de entrenamiento de 506.886 registros a 278.432 tuplas (139.446 por clase).
+
+Los modelos fueron optimizados mediante una búsqueda aleatoria de hiperparámetros (\textit{RandomizedSearchCV} de 5 iteraciones con 3 pliegues de validación cruzada), desactivando de igual forma los pesos internos de clase. La Tabla \ref{tab:res_clasificacion_under} detalla el rendimiento predictivo evaluado sobre el conjunto de test temporal Q1 2026.
+
+\begin{table}[htbp]
+\caption{Comparativa de Rendimiento en Clasificación con Undersampling y Búsqueda}
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccccr}
+\toprule
+\textbf{Modelo} & \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} & \textbf{AUC-ROC (Test)} & \textbf{Tiempo Search} \\
+\midrule
+Logistic Regression (Under) & 0,8494 & 0,6737 & 0,8627 & 0,7566 & 0,9034 & 12,4 s \\
+\textbf{LightGBM (Under) (Mejor)} & \textbf{0,8762} & \textbf{0,7087} & \textbf{0,9232} & \textbf{0,8018} & \textbf{0,9589} & \textbf{205,1 s} \\
+XGBoost (Under) & 0,8769 & 0,7108 & 0,9210 & 0,8023 & 0,9589 & 18,0 s \\
+CatBoost (Under) & 0,8765 & 0,7096 & 0,9222 & 0,8020 & 0,9589 & 51,8 s \\
+\bottomrule
+\end{tabular}%
+}
+\label{tab:res_clasificacion_under}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{undersampling_classification_roc.png}
+    \caption{Curvas ROC de Clasificación utilizando Balanceo Undersampling}
+    \label{fig:roc_clasificacion_under}
+\end{figure}
+
+El clasificador basado en \textbf{LightGBM (Under)} obtuvo el mejor compromiso global con un Recall del \textbf{92,32\%} y un F1-Score de \textbf{0,8018}. La curva ROC resultante se presenta en la Fig. \ref{fig:roc_clasificacion_under}. La Tabla \ref{tab:matriz_confusion_under} expone la Matriz de Confusión para el mejor modelo (LightGBM con Undersampling) y la Fig. \ref{fig:matriz_confusion_under_grafica} ilustra su mapa de calor correspondiente.
+
+\begin{table}[htbp]
+\caption{Matriz de Confusión de LightGBM con Undersampling (Test Set 2026 Q1)}
+\centering
+\begin{tabular}{lcc}
+\toprule
+ & \textbf{Predicho: Otro (0)} & \textbf{Predicho: Emp. Adecuado (1)} \\
+\midrule
+\textbf{Real: Otro (0)} & TN = 39.339 & FP = 6.475 \\
+\textbf{Real: Emp. Adecuado (1)} & FN = 1.311 & TP = 15.751 \\
+\bottomrule
+\end{tabular}
+\label{tab:matriz_confusion_under}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\linewidth]{undersampling_confusion_matrix.png}
+    \caption{Mapa de Calor de la Matriz de Confusión (LightGBM con Undersampling)}
+    \label{fig:matriz_confusion_under_grafica}
+\end{figure}
+
+
+\subsection{Análisis Comparativo e Interpretación de Tres Vías: Pesos vs. SMOTE vs. Submuestreo}
+El contraste de las tres metodologías de balanceo aplicadas sobre el mejor clasificador (LightGBM) depara conclusiones de enorme valor econométrico y metodológico para el análisis del mercado laboral:
+
+\begin{enumerate}
+    \item \textbf{Equivalencia Funcional entre Class Weights y Undersampling:} Los resultados de \textit{Class Weights} (Tabla \ref{tab:res_clasificacion}) y \textit{Undersampling} (Tabla \ref{tab:res_clasificacion_under}) son sumamente cercanos. Ambas técnicas priorizan agresivamente el Recall (92,05\% y 92,32\% respectivamente), logrando capturar a la gran mayoría de la población con empleo de calidad (FN $\approx$ 1.300--1.350). Sin embargo, pagan un costo idéntico en precisión, arrojando más de 6.300 falsos positivos en ambos casos. Esto ocurre porque el submuestreo de la clase mayoritaria aproxima la misma probabilidad marginal que el ajuste analítico de pesos en la pérdida, ensanchando la región de decisión de la clase minoritaria.
+    \item \textbf{Ventaja Estructural de SMOTE en Precisión y F1-Score:} \textit{SMOTE} supera de manera contundente a las otras técnicas en F1-Score general (\textbf{0,8144} frente a 0,8041 y 0,8018) y en precisión (\textbf{78,55\%} frente a 71,37\% y 70,87\%). Esto representa un incremento del \textbf{7,18\%} en la exactitud al clasificar los verdaderos perfiles con empleo adecuado. Al interpolar en el espacio de características, SMOTE define fronteras de decisión mucho más cerradas y realistas, lo que reduce los falsos positivos a únicamente \textbf{3.939} (un decremento del 39,1\% en errores de falsa alarma respecto a Undersampling).
+    \item \textbf{Compromiso en la Sensibilidad (Recall):} El costo de la mayor precisión de SMOTE es una disminución del Recall al \textbf{84,56\%} (un 7,76\% menos que Undersampling), subiendo los falsos negativos a 2.635.
+    \item \textbf{Eficiencia Computacional:} El submuestreo (Undersampling) requiere un tiempo de búsqueda muy reducido en comparación con el conjunto original o SMOTE, debido al menor tamaño de su base de datos de entrenamiento.
+\end{enumerate}
+
+\subsection{Recomendación Metodológica y Selección Final de Modelo}
+La decisión sobre qué técnica es la "correcta" no es absoluta, sino que depende directamente del diseño de la política pública o del caso de negocio:
+\begin{itemize}
+    \item \textbf{SMOTE es el modelo recomendado por equilibrio estadístico:} Al registrar el F1-Score más alto (0,8144) y el menor volumen de falsos positivos, es el modelo ideal si el costo de clasificar erróneamente a un desempleado/informal como "empleado adecuado" (Falso Positivo) es alto. Por ejemplo, en programas asistenciales focalizados en desempleados, un falso positivo significaría excluir injustamente a una persona necesitada de la ayuda.
+    \item \textbf{Undersampling / Class Weights es recomendable para detección masiva:} Si el objetivo es identificar la totalidad del empleo formal a nivel demográfico nacional a toda costa sin importar las falsas alarmas (priorizando el Recall), estas técnicas son las óptimas al capturar al 92,3\% del total real.
+\end{itemize}
+Por lo tanto, seleccionamos la combinación de \textbf{SMOTE con LightGBM} como el modelo óptimo para el análisis de clasificación. Esta elección se fundamenta en la naturaleza desbalanceada del dataset socioeconómico, donde el empleo adecuado representa la clase minoritaria. Al generar perfiles sintéticos en el espacio de características sin distorsionar la distribución original, SMOTE permite definir fronteras de decisión estadísticamente más consistentes y precisas en comparación con el submuestreo aleatorio, ofreciendo el mejor balance predictivo sobre los microdatos reales.
+
+
+\subsection{Resultados de la Tarea de Regresi\'{o}n}
+Para la predicci\'{o}n del ingreso mensual en USD, evaluamos una regresi\'{o}n Ridge (CPU) como l\'{i}nea base, frente a los regresores de LightGBM, XGBoost y CatBoost entrenados en GPU. La Tabla VII resume las m\'{e}tricas obtenidas.
+
+\begin{table}[htbp]
+\caption{Comparativa de Rendimiento en Regresi\'{o}n (Test Set 2026 Q1)}
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccr}
+\toprule
+\textbf{Modelo} & \textbf{MAE (USD)} & \textbf{RMSE (USD)} & \textbf{R2 (USD)} & \textbf{Tiempo Search} \\
+\midrule
+Ridge Regression (CPU Baseline) & \$261,97 & \$444,30 & 0,1687 & 38,8 s \\
+LightGBM Regressor (GPU) & \$193,22 & \$342,27 & 0,5067 & 25,7 min \\
+\textbf{XGBoost Regressor (CUDA) (Mejor)} & \textbf{\$193,14} & \textbf{\$342,25} & \textbf{0,5067} & \textbf{4,2 min} \\
+CatBoost Regressor (GPU) & \$193,76 & \$343,39 & 0,5034 & 7,9 min \\
+\bottomrule
+\end{tabular}%
+}
+\label{tab:res_regresion}
+\end{table}
+
+El regresor \textbf{XGBoost Regressor (CUDA)} obtuvo el mejor rendimiento predictivo en la tarea de regresi\'{o}n, alcanzando un coeficiente de determinaci\'{o}n \textbf{R2 de 0,5067} en la escala real de d\'{o}lares y el menor error absoluto medio (MAE) de \textbf{\$193,14 USD} (ver Fig. \ref{fig:regresion_scatter}). 
+
+Para interpretar adecuadamente estos resultados en el contexto de la Miner\'{i}a de Datos y la Econometr\'{i}a Laboral, es importante detallar el significado de las m\'{e}tricas y la estructura de los gr\'{a}ficos obtenidos:
+\begin{enumerate}
+    \item \textbf{Significado del Coeficiente de Determinaci\'{o}n ($R^2 = 0,5067$):} Esta m\'{e}trica indica que el \textbf{50,67\% de la variabilidad} en los ingresos mensuales reales de los trabajadores en Ecuador es explicada de forma directa por las variables independientes ingresadas al modelo (nivel educativo, edad, horas semanales, g\'{e}nero, sector formal/informal, provincia y grupo ocupacional). En modelos predictivos basados en microdatos de encuestas sociales (altamente vol\'{a}tiles debido al empleo informal y subempleo), un valor de $R^2$ superior al 0,50 representa un ajuste sobresaliente y con gran capacidad de generalizaci\'{o}n hist\'{o}rica.
+    \item \textbf{An\'{a}lisis del Gr\'{a}fico Real vs. Predicho (Fig. \ref{fig:regresion_scatter}):} El gr\'{a}fico de dispersi\'{o}n utiliza un mapeo de densidad hexagonal (\textit{hexbin plot}) para facilitar la lectura de los 35.015 registros de prueba. 
+    \begin{itemize}
+        \item La \textbf{l\'{i}nea roja punteada} representa la diagonal de identidad o predici\'{o}n perfecta ($Y = X$). Cuanto m\'{a}s cerca se encuentren las concentraciones de color azul respecto a esta l\'{i}nea, mayor es la exactitud del modelo.
+        \item La \textbf{intensidad del azul} en los hex\'{a}gonos representa la concentraci\'{o}n de personas. Se observa un hex\'{a}gono de color azul muy intenso alineado con la l\'{i}nea roja alrededor de los \$460 USD. Esto demuestra que el modelo es altamente preciso prediciendo el ingreso para la gran mayor\'{i}a de la fuerza laboral que percibe el Salario B\'{a}sico Unificado (SBU).
+        \item El \textbf{vac\'{i}o vertical natural} observable en el eje de ingresos reales (eje X) entre los \$350 y \$450 USD refleja la estructura real de la econom\'{i}a ecuatoriana: debido a la regulaci\'{o}n salarial, los empleadores tienden a pagar exactamente el salario b\'{a}sico (\$460 USD) para jornadas completas, o valores inferiores a \$300 USD para jornadas parciales o informales. Existen muy pocos trabajadores en el rango intermedio de \$400 USD en la econom\'{i}a real, discontinuidad f\'{i}sica que el modelo de machine learning representa de forma fiel.
+    \end{itemize}
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{final_regression_comparison.png}
+    \caption{Comparativa de M\'{e}tricas (MAE y R2) en Regresi\'{o}n}
+    \label{fig:regresion_metrics}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{final_regression_scatter.png}
+    \caption{Gr\'{a}fico de Dispersi\'{o}n Real vs. Predicho (Mejor Modelo)}
+    \label{fig:regresion_scatter}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{final_regression_fi.png}
+    \caption{Importancia de Caracter\'{i}sticas en la Predicci\'{o}n del Ingreso Laboral}
+    \label{fig:regresion_fi}
+\end{figure}
+
+El an\'{a}lisis de importancia de variables para la regresi\'{o}n (Fig. \ref{fig:regresion_fi}) demostr\'{o} que los factores laborales como el \textbf{grupo\_ocupacional} (tipo de cargo), el \textbf{sector\_empleo} (formal/informal) y la educaci\'{o}n (\textbf{nivel\_instruccion}) determinan la magnitud del ingreso mensual percibido por los trabajadores.
+
+\section{Conclusiones}
+Siguiendo ordenadamente las cuatro fases de la metodolog\'{i}a Hefesto, logramos implementar un Data Warehouse robusto y \'{a}gil para el an\'{a}lisis hist\'{o}rico de la ENEMDU (2024--2026). El dise\~{n}o final en Esquema de Constelaci\'{o}n, compuesto por dos tablas de hechos y seis dimensiones compartidas y espec\'{i}ficas, nos permiti\'{o} consolidar m\'{a}s de 662.000 registros laborales y 236.000 registros de vivienda. Esta estructura facilita enormemente realizar an\'{a}lisis cruzados (\textit{Drill-Across}) para estudiar en una sola vista la relaci\'{o}n entre la realidad econ\'{o}mica y la calidad habitacional de las familias ecuatorianas.
+
+El flujo ETL montado con MinIO, Pentaho PDI y PostgreSQL integr\'{o} con \'{e}xito fuentes heterog\'{e}neas en diversos formatos de archivo, aplicando una limpieza exhaustiva y adapt\'{a}ndose de forma flexible a la variaci\'{o}n de esquemas anuales mediante Javascript tolerante a fallas. Los resultados se visualizan de manera intuitiva y r\'{a}pida en Metabase a trav\'{e}s de consultas optimizadas, respondiendo eficazmente las 13 preguntas de negocio planteadas y confirmando el valor de la metodolog\'{i}a Hefesto para la integraci\'{o}n anal\'{i}tica de microdatos sociales a gran escala.
+
+En cuanto al modelado predictivo, la comparación de clasificadores sobre la estructura desbalanceada de la ENEMDU demostró que el tratamiento del desequilibrio de clases a nivel de datos (a través de SMOTE) es crucial para evitar sesgos analíticos. La selección final de LightGBM con SMOTE se justifica por el comportamiento empírico de las fronteras de decisión de los microdatos socioeconómicos, permitiendo capturar patrones complejos sin perder precisión ni generar falsas alarmas, a diferencia de los modelos lineales o de submuestreo. En la tarea de regresión, el rendimiento del regresor XGBoost (con un R2 de 0,5067) demostró la relevancia de las interacciones no lineales de las variables educativas, etarias y estructurales del empleo en la determinación del ingreso laboral real en el Ecuador, enriqueciendo el valor descriptivo del Data Warehouse mediante capacidades de inferencia basadas en datos.
+
+\begin{thebibliography}{9}
+
+\bibitem{hefesto}
+D. Bernabeu, \textit{Metodolog\'{i}a Hefesto: Construcci\'{o}n de un Data Warehouse}, v2.0. C\'{o}rdoba, Argentina, 2010.
+
+\bibitem{inemdu}
+Instituto Nacional de Estadística y Censos (INEC), \textit{Metodolog\'{i}a de la Encuesta Nacional de Empleo, Desempleo y Subempleo (ENEMDU)}. Quito, Ecuador, 2026.
+
+\bibitem{kimball}
+R. Kimball y M. Ross, \textit{The Data Warehouse Toolkit: The Definitive Guide to Dimensional Modeling}, 3ra ed. Wiley, 2013.
+
+\end{thebibliography}
+
+\balance
+\end{document}

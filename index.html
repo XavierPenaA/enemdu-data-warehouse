@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visor de Consultas MDX</title>
+    <style>
+        :root {
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+            --primary-color: #2b6cb0;
+            --accent-color: #319795;
+            --code-bg: #1a202c;
+            --code-text: #edf2f7;
+            --btn-bg: #4a5568;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        h1 { color: var(--primary-color); margin-bottom: 5px; }
+        p.subtitle { color: #718096; margin-top: 0; }
+        h2 { color: var(--primary-color); border-left: 5px solid var(--accent-color); padding-left: 10px; margin-top: 40px; }
+        h3 { color: #4a5568; margin-bottom: 5px; }
+        p.desc { color: #718096; font-size: 0.95rem; margin-top: 0; }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+
+        .grid-section {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        @media(min-width: 768px) {
+            .grid-section { grid-template-columns: 1fr 1fr; }
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+        }
+
+        .code-container {
+            position: relative;
+            margin-top: 15px;
+            background: var(--code-bg);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        pre {
+            margin: 0;
+            padding: 15px;
+            overflow-x: auto;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.9rem;
+            color: var(--code-text);
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background-color: var(--btn-bg);
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: background 0.2s;
+        }
+
+        .copy-btn:hover { background-color: #2d3748; }
+        .copy-btn.copied { background-color: #38a169; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Consola de Consultas MDX</h1>
+        <p class="subtitle">Localhost:8081 - Repositorio de Estructuras del Cubo</p>
+    </header>
+
+    <h2>Sección Laboral A: Indicadores Principales y Evolución</h2>
+    <div class="grid-section">
+        
+        <div class="card">
+            <div>
+                <h3>P1: Evolución histórica del desempleo y la PEA</h3>
+                <p class="desc">(Cruce de Tiempo, Geografía, Demografía y Estructura Laboral) - Cubo: EstadisticasLaborales</p>
+            </div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+                <pre><code>WITH
+SET [~ROWS] AS
+  CROSSJOIN(
+    [Tiempo].[Anio].Members,
+    CROSSJOIN(
+      [Geografia].[Provincia].Members,
+      CROSSJOIN(
+        [Demografia Trabajador].[Rango Edad].Members,
+        [Estructura Laboral].[Condicion Actividad].Members
+      )
+    )
+  )
+SELECT
+  {[Measures].[Poblacion Expandida]} ON COLUMNS,
+  NON EMPTY [~ROWS] ON ROWS
+FROM [EstadisticasLaborales]</code></pre>
+            </div>
+        </div>
+
+        <div class="card">
+            <div>
+                <h3>P2: Ingreso laboral promedio de la población ocupada</h3>
+                <p class="desc">(Cruce de Tiempo, Demografía (Nivel Instrucción) y Estructura Laboral (Rama)) - Cubo: EstadisticasLaborales</p>
+            </div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+                <pre><code>WITH
+SET [~ROWS] AS
+  CROSSJOIN(
+    [Tiempo].[Anio].Members,
+    CROSSJOIN(
+      [Demografia Trabajador].[Nivel Instruccion].Members,
+      [Estructura Laboral].[Rama Actividad].Members
+    )
+  )
+SELECT
+  {[Measures].[Ingreso Promedio Ponderado]} ON COLUMNS,
+  NON EMPTY [~ROWS] ON ROWS
+FROM [EstadisticasLaborales]</code></pre>
+            </div>
+        </div>
+
+        <div class="card">
+            <div>
+                <h3>P3: Promedio de horas trabajadas semanales</h3>
+                <p class="desc">(Cruce de Tiempo (Trimestre), Geografía y Estructura Laboral (Categoría)) - Cubo: EstadisticasLaborales</p>
+            </div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+                <pre><code>WITH
+SET [~ROWS] AS
+  CROSSJOIN(
+    [Tiempo].[Trimestre].Members,
+    CROSSJOIN(
+      [Geografia].[Provincia].Members,
+      [Estructura Laboral].[Categoria Ocupacional].Members
+    )
+  )
+SELECT
+  {[Measures].[Horas Promedio Ponderadas]} ON COLUMNS,
+  NON EMPTY [~ROWS] ON ROWS
+FROM [EstadisticasLaborales]</code></pre>
+            </div>
+        </div>
+
+    </div>
+
+    <h2>Sección Laboral B: Demografía Laboral e Informalidad</h2>
+    <div class="grid-section">
+        
+        <div class="card">
+            <div>
+                <h3>P4: Proporción de subempleo y empleo adecuado</h3>
+                <p class="desc">(Cruce de Geografía (Área), Demografía (Estado Civil) y Estructura Laboral) - Cubo: EstadisticasLaborales</p>
+            </div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+                <pre><code>WITH
+SET [~ROWS] AS
+  CROSSJOIN(
+    [Geografia].[Area].Members,
+    CROSSJOIN(
+      [Demografia Trabajador].[Estado Civil].Members,
+      [Estructura Laboral].[Condicion Actividad].Members
+    )
+  )
+SELECT
+  {[Measures].[Poblacion Expandida]} ON COLUMNS,
+  NON EMPTY [~ROWS] ON ROWS
+FROM [EstadisticasLaborales]</code></pre>
+            </div>
+        </div>
+
+        <div class="card">
+            <div>
+                <h3>P5: Tiempo promedio de búsqueda de empleo por nivel de instrucción</h3>
+                <p class="desc">(Cruce de Tiempo y Demografía (Nivel Instrucción)) - Cubo: EstadisticasLaborales</p>
+            </div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+                <pre><code>WITH
+SET [~ROWS] AS
+  CROSSJOIN(
+    [Tiempo].[Anio].Members,
+    [Demografia Trabajador].[Nivel Instruccion].Members
+  )
+SELECT
+  {[Measures].[Tiempo Busqueda Promedio]} ON COLUMNS,
+  NON EMPTY [~ROWS] ON ROWS
+FROM [EstadisticasLaborales]</code></pre>
+            </div>
+        </div>
+
+        <div class="card">
+            <div>
+                <h3>P6: Trabajadores informales según rango de edad</h3>
+                <p class="desc">(Cruce de Demografía (Rango Edad) y Estructura Laboral (Sector)) - Cubo: EstadisticasLaborales</p>
+            </div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+                <pre><code>WITH
+SET [~ROWS] AS
+  CROSSJOIN(
+    [Demografia Trabajador].[Rango Edad].Members,
+    [Estructura Laboral].[Sector Empleo].Members
+  )
+SELECT
+  {[Measures].[Poblacion Expandida], [Measures].[Ingreso Promedio Ponderado]} ON COLUMNS,
+  NON EMPTY [~ROWS] ON ROWS
+FROM [EstadisticasLaborales]</code></pre>
+            </div>
+        </div>
+
+    </div>
+
+    <h2>Sección Estadística Vivienda A: Infraestructura y Servicios</h2>
+    <div class="grid-section">
+        
+        <div class="card">
+            <div>
+                <h3>P7: Acceso a servicios básicos (agua) por provincia y área</h3>
+                <p class="desc">(Cruce de Tiempo, Geografía y el acceso a Agua de la vivienda) - Cubo: CondicionesVivienda</p>
+            </div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+                <pre><code>WITH
+SET [~ROWS] AS
+  CROSSJOIN(
+    [Tiempo].[Anio].Members,
+    CROSSJOIN(
+      [Geografia].[Provincia].Members,
+      CROSSJOIN(
+        [Geografia].[Area].Members,
+        [Infraestructura].[Acceso Agua].Members
+      )
+    )
+  )
+SELECT
+  {[Measures].[Hogares Expandidos]} ON COLUMNS,
+  NON EMPTY [~ROWS] ON ROWS
+FROM [CondicionesVivienda]</code></pre>
+            </div>
+        </div>
+
+        <div class="card">
+            <div>
+                <h3>P8: Hogares con viviendas en mal estado según demografía del Jefe</h3>
+                <p class="desc">(Cruce de Demografía (Nivel Instrucción Jefe) e Infraestructura (Material del Techo)) - Cubo: CondicionesVivienda</p>
+            </div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+                <pre><code>WITH
+SET [~ROWS] AS
+  CROSSJOIN(
+    [Demografia Jefe Hogar].[Nivel Instruccion Jefe].Members,
+    [Infraestructura].[Material Techo].Members
+  )
+SELECT
+  {[Measures].[Hogares Expandidos]} ON COLUMNS,
+  NON EMPTY [~ROWS] ON ROWS
+FROM [CondicionesVivienda]</code></pre>
+            </div>
+        </div>
+
+        <div class="card">
+            <div>
+                <h3>P9: Nivel de hacinamiento (personas por cuarto) rural vs urbano</h3>
+                <p class="desc">(Cruce de Tiempo y Geografía (Área)) - Cubo: CondicionesVivienda</p>
+            </div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+                <pre><code>WITH
+SET [~ROWS] AS
+  CROSSJOIN(
+    [Tiempo].[Anio].Members,
+    [Geografia].[Area].Members
+  )
+SELECT
+  {[Measures].[Promedio Personas por Cuarto]} ON COLUMNS,
+  NON EMPTY [~ROWS] ON ROWS
+FROM [CondicionesVivienda]</code></pre>
+            </div>
+        </div>
+
+    </div>
+
+    <h2>Sección Estadística Vivienda B: Tenencia y Entorno Familiar</h2>
+    <div class="grid-section">
+        
+        <div class="card">
+            <div>
+                <h3>P10: Tenencia de la vivienda vs demografía del Jefe</h3>
+                <p class="desc">(Cruce de Geografía (Provincia), Infraestructura (Tenencia) y Demografía (Nivel Instrucción Jefe)) - Cubo: CondicionesVivienda</p>
+            </div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+                <pre><code>WITH
+SET [~ROWS] AS
+  CROSSJOIN(
+    [Geografia].[Provincia].Members,
+    CROSSJOIN(
+      [Infraestructura].[Tenencia Vivienda].Members,
+      [Demografia Jefe Hogar].[Nivel Instruccion Jefe].Members
+    )
+  )
+SELECT
+  {[Measures].[Hogares Expandidos]} ON COLUMNS,
+  NON EMPTY [~ROWS] ON ROWS
+FROM [CondicionesVivienda]</code></pre>
+            </div>
+        </div>
+
+        <div class="card">
+            <div>
+                <h3>P11: Alumbrado según área y demografía familiar</h3>
+                <p class="desc">(Cruce de Geografía (Área), Infraestructura (Alumbrado) y Demografía (Rango Edad Jefe)) - Cubo: CondicionesVivienda</p>
+            </div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+                <pre><code>WITH
+SET [~ROWS] AS
+  CROSSJOIN(
+    [Geografia].[Area].Members,
+    CROSSJOIN(
+      [Infraestructura].[Tipo Alumbrado].Members,
+      [Demografia Jefe Hogar].[Rango Edad Jefe].Members
+    )
+  )
+SELECT
+  {[Measures].[Hogares Expandidos]} ON COLUMNS,
+  NON EMPTY [~ROWS] ON ROWS
+FROM [CondicionesVivienda]</code></pre>
+            </div>
+        </div>
+
+        <div class="card">
+            <div>
+                <h3>P12: Hacinamiento crítico y falta de agua</h3>
+                <p class="desc">(Cruce de Geografía (Provincia) e Infraestructura (Acceso Agua)) - Cubo: CondicionesVivienda</p>
+            </div>
+            <div class="code-container">
+                <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+                <pre><code>WITH
+SET [~ROWS] AS
+  CROSSJOIN(
+    [Geografia].[Provincia].Members,
+    [Infraestructura].[Acceso Agua].Members
+  )
+SELECT
+  {[Measures].[Hogares Expandidos], [Measures].[Promedio Personas por Dormitorio]} ON COLUMNS,
+  NON EMPTY [~ROWS] ON ROWS
+FROM [CondicionesVivienda]</code></pre>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    function copyCode(button) {
+        // Encontrar el bloque de código contiguo al botón
+        const codeText = button.nextElementSibling.querySelector('code').innerText;
+        
+        navigator.clipboard.writeText(codeText).then(() => {
+            button.innerText = '¡Copiado!';
+            button.classList.add('copied');
+            
+            // Reestablecer botón después de 2 segundos
+            setTimeout(() => {
+                button.innerText = 'Copiar';
+                button.classList.remove('copied');
+            }, 2000);
+        }).catch(err => {
+            console.error('Error al copiar el código: ', err);
+        });
+    }
+</script>
+
+</body>
+</html>
